@@ -229,13 +229,19 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
 
         return results;
     }
-    // "localhost" resolves to ::1 first; Windows retries a refused loopback connect for about two seconds, which
-    // would eat the whole timeout before 127.0.0.1 is tried. Connect to every address at once; one success is enough.
+    // Prefer IPv4: try 127.0.0.1 first and only fall back to ::1 after a short head start (Happy Eyeballs style).
+    // Without the head start a refused ::1 connect would eat the whole timeout on Windows, which retries it for ~2s.
     private static async Task CanConnectAsync(string host, int port, CancellationToken cancellationToken)
     {
-        var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
-        var attempts = addresses.Select(async address =>
+        var addresses = (await Dns.GetHostAddressesAsync(host, cancellationToken))
+            .OrderBy(a => a.AddressFamily == AddressFamily.InterNetwork ? 0 : 1)
+            .ToArray();
+        var attempts = addresses.Select(async (address, index) =>
         {
+            if (index > 0)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(250 * index), cancellationToken);
+            }
             using var client = new TcpClient(address.AddressFamily);
             await client.ConnectAsync(address, port, cancellationToken);
         }).ToList();
