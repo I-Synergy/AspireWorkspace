@@ -10,7 +10,7 @@ Promise.all([
     format: "cjs",
     target: "node20",
     entryPoints: ["./src/host/extension.ts"],
-    outfile: "./dist/extension.js",
+    outfile: "./dist/extension.cjs",
     external: ["vscode"],
   }),
   build({
