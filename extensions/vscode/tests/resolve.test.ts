@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { win32 } from "node:path";
 import { test } from "node:test";
 import { resolveExecutable } from "../src/host/resolve.ts";
+
+const join = win32.join;
 
 test("finds the tool on PATH with a Windows extension", () => {
   const hit = join("C:\\bin", "aspire-workspace.EXE");

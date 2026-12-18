@@ -91,6 +91,11 @@ function render(state: ViewState): void {
 }
 
 window.addEventListener("message", (event: MessageEvent<HostToWebview>) => {
+  // Only the frame that hosts this webview may send state: check the sender and, where the browser tells us, its origin.
+  const hostOrigin = window.location.ancestorOrigins?.[0];
+  if (event.source !== window.parent || (hostOrigin !== undefined && event.origin !== hostOrigin)) {
+    return;
+  }
   const message = event.data;
   if (message && message.type === "state") {
     render(message.state);
