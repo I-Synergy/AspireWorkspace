@@ -24,6 +24,7 @@ Fixed ports collide as soon as two AppHosts run at once, and a service that move
 | --- | --- |
 | `AspireWorkspace.Tool` | The `aspire-workspace` dotnet tool: gateway and commands (`init`, `start`, `stop`, `list`, `status`, `doctor`, `trust`, `untrust`). |
 | `AspireWorkspace.Hosting` | AppHost extensions: `PublishToWorkspace`, `ReferenceWorkspace`, `WithWorkspaceEnvironment`. |
+| *VS Code extension* | `extensions/vscode`: gateway status bar item, live services view, doctor checklist and settings, backed by a .NET background process (`AspireWorkspace.VSCode.Core`). Not published yet; see [extensions/vscode/README.md](extensions/vscode/README.md). |
 | `AspireWorkspace.Core` | The shared contract: directory reader/writer, settings, stable URLs, certificates, and an `HttpMessageHandler` that trusts the workspace CA. |
 
 The packages contain no product or customer data. Targets: `net10.0` and `net11.0`.
@@ -147,6 +148,7 @@ See [docs/architecture.md](https://github.com/I-Synergy/AspireWorkspace/blob/mai
 ```powershell
 dotnet build AspireWorkspace.slnx
 dotnet test tests/AspireWorkspace.Control.Tests
+dotnet test tests/AspireWorkspace.VSCode.Core.Tests
 dotnet test tests/AspireWorkspace.Core.Tests
 dotnet test tests/AspireWorkspace.Hosting.Tests
 dotnet test tests/AspireWorkspace.Tool.Tests

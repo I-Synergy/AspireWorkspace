@@ -1,0 +1,65 @@
+import type { DoctorReport, ServiceRow, StatusReport } from "./protocol.ts";
+
+/** What the status bar and the views show. "unknown" is the fail-closed state: never shown as healthy. */
+export type GatewayState = "running" | "stopped" | "unknown" | "unavailable";
+
+export interface WorkspaceSnapshot {
+  status?: StatusReport;
+  services: ServiceRow[];
+  doctor?: DoctorReport;
+  /** Set when the sidecar or its contract is not usable. */
+  unavailable?: string;
+  /** Set when the last status/doctor answer was rejected by the contract check. */
+  contractError?: string;
+}
+
+export function gatewayState(snapshot: WorkspaceSnapshot): GatewayState {
+  if (snapshot.unavailable) {
+    return "unavailable";
+  }
+  if (snapshot.contractError || !snapshot.status) {
+    return "unknown";
+  }
+  return snapshot.status.gateway.running ? "running" : "stopped";
+}
+
+export interface StatusBarModel {
+  text: string;
+  tooltip: string;
+  warning: boolean;
+}
+
+export function statusBarModel(snapshot: WorkspaceSnapshot): StatusBarModel {
+  const state = gatewayState(snapshot);
+  const status = snapshot.status;
+  switch (state) {
+    case "unavailable":
+      return { text: "$(warning) Aspire: unavailable", tooltip: snapshot.unavailable ?? "The background process is not available.", warning: true };
+    case "unknown":
+      return { text: "$(question) Aspire: unknown", tooltip: snapshot.contractError ?? "State not known yet.", warning: true };
+    case "running": {
+      const port = status?.gateway.port ?? status?.port;
+      const failing = snapshot.doctor && !snapshot.doctor.ok;
+      return {
+        text: `$(server) Aspire: :${port}${failing ? " $(warning)" : ""}`,
+        tooltip: `Gateway running (pid ${status?.gateway.pid}) for *.${status?.domain}${failing ? ". Doctor reports problems." : ""}\nClick to stop.`,
+        warning: Boolean(failing),
+      };
+    }
+    default:
+      return { text: "$(circle-slash) Aspire: stopped", tooltip: `Gateway not running for *.${status?.domain}. Click to start.`, warning: false };
+  }
+}
+
+/** Groups rows by service name, active row first; names ordered. */
+export function groupServices(rows: ServiceRow[]): { name: string; rows: ServiceRow[] }[] {
+  const byName = new Map<string, ServiceRow[]>();
+  for (const row of rows) {
+    const list = byName.get(row.name) ?? [];
+    list.push(row);
+    byName.set(row.name, list);
+  }
+  return [...byName.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, list]) => ({ name, rows: [...list].sort((a, b) => Number(b.active) - Number(a.active)) }));
+}
