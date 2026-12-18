@@ -1,6 +1,6 @@
 using System.CommandLine;
 using System.Text.Json;
-using AspireWorkspace.Endpoints;
+using AspireWorkspace.Control.Services;
 
 namespace AspireWorkspace.Tool.Cli;
 
@@ -16,17 +16,7 @@ internal static class ListCommand
         command.SetAction(parse =>
         {
             var settings = context.LoadSettings();
-            var byName = new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName();
-            var rows = byName.OrderBy(p => p.Key, StringComparer.Ordinal)
-                .SelectMany(p => p.Value.Select((entry, index) => new ListRow(
-                    entry.Name,
-                    entry.Endpoints.FirstOrDefault(e => e.Scheme == "https")?.Url,
-                    entry.Endpoints.FirstOrDefault(e => e.Scheme == "http")?.Url,
-                    settings.StableUrl(entry.Name),
-                    entry.AppHostPid,
-                    entry.UpdatedUtc,
-                    index == 0)))
-                .ToList();
+            var rows = ServiceList.Read(settings).ToList();
 
             if (parse.GetValue(json))
             {

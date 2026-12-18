@@ -14,11 +14,13 @@ public sealed class TrustBoundaryTests
     ];
 
     [TestMethod]
-    public void ControlSources_ContainNoTrustStoreApi()
+    [DataRow("AspireWorkspace.Control")]
+    [DataRow("AspireWorkspace.VSCode.Core")]
+    public void SharedAndSidecarSources_ContainNoTrustStoreApi(string project)
     {
         var root = FindRepositoryRoot();
         var offenders = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", "AspireWorkspace.Control"), "*.cs", SearchOption.AllDirectories)
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src", project), "*.cs", SearchOption.AllDirectories)
                      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
         {
             var text = File.ReadAllText(file);
@@ -26,6 +28,15 @@ public sealed class TrustBoundaryTests
         }
 
         Assert.IsEmpty(offenders, string.Join(Environment.NewLine, offenders));
+    }
+
+    [TestMethod]
+    public void SidecarProject_ReferencesOnlyCoreAndControl_AndIsNotPackable()
+    {
+        var project = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "src", "AspireWorkspace.VSCode.Core", "AspireWorkspace.VSCode.Core.csproj"));
+        StringAssert.Contains(project, "<IsPackable>false</IsPackable>");
+        Assert.DoesNotContain("AspireWorkspace.Tool.csproj", project, "the sidecar must not reference the tool (and with it the trust store)");
+        Assert.DoesNotContain("Microsoft.AspNetCore.App", project);
     }
 
     [TestMethod]
