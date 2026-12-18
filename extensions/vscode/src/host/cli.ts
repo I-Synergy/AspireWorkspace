@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
+import { resolveExecutable } from "./resolve.ts";
 
 /**
  * Every state-changing action is the real `aspire-workspace` CLI: trust, init and start run in a visible
@@ -19,22 +20,30 @@ export function dotnetPath(): string {
 
 const terminals = new Map<string, vscode.Terminal>();
 
-/** Opens (or re-shows) a terminal that runs the tool with fixed arguments. */
-export function runToolInTerminal(name: string, args: readonly string[]): vscode.Terminal {
+/** Opens (or re-shows) a terminal that runs the tool with fixed arguments; undefined when the tool cannot be found. */
+export function runToolInTerminal(name: string, args: readonly string[]): vscode.Terminal | undefined {
   const existing = terminals.get(name);
   if (existing && existing.exitStatus === undefined) {
     existing.show();
     return existing;
   }
-  const terminal = vscode.window.createTerminal({ name, shellPath: toolPath(), shellArgs: [...args] });
+  const executable = resolveExecutable(toolPath());
+  if (executable === undefined) {
+    return undefined;
+  }
+  const terminal = vscode.window.createTerminal({ name, shellPath: executable, shellArgs: [...args] });
   terminals.set(name, terminal);
   terminal.show();
   return terminal;
 }
 
 /** Runs `dotnet tool install --global AspireWorkspace.Tool` in a visible terminal (after the caller confirmed). */
-export function runDotnetToolInstall(): vscode.Terminal {
-  const terminal = vscode.window.createTerminal({ name: "Aspire Workspace: install tool", shellPath: dotnetPath(), shellArgs: ["tool", "install", "--global", "AspireWorkspace.Tool"] });
+export function runDotnetToolInstall(): vscode.Terminal | undefined {
+  const executable = resolveExecutable(dotnetPath());
+  if (executable === undefined) {
+    return undefined;
+  }
+  const terminal = vscode.window.createTerminal({ name: "Aspire Workspace: install tool", shellPath: executable, shellArgs: ["tool", "install", "--global", "AspireWorkspace.Tool"] });
   terminal.show();
   return terminal;
 }
@@ -48,7 +57,7 @@ export interface ToolResult {
 /** Runs the tool to completion with fixed arguments (no shell). */
 export function runTool(args: readonly string[]): Promise<ToolResult> {
   return new Promise((resolve, reject) => {
-    execFile(toolPath(), [...args], { windowsHide: true, timeout: 30_000 }, (error, stdout, stderr) => {
+    execFile(resolveExecutable(toolPath()) ?? toolPath(), [...args], { windowsHide: true, timeout: 30_000 }, (error, stdout, stderr) => {
       if (error && (error as NodeJS.ErrnoException).code === "ENOENT") {
         reject(error);
         return;

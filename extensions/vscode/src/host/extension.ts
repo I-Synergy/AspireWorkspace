@@ -58,8 +58,8 @@ export function activate(context: vscode.ExtensionContext): void {
       { modal: true, detail: "Runs 'dotnet tool install --global AspireWorkspace.Tool' in a terminal. It installs a .NET tool for your user; nothing else is changed." },
       "Install",
     );
-    if (choice === "Install") {
-      runDotnetToolInstall();
+    if (choice === "Install" && runDotnetToolInstall() === undefined) {
+      void vscode.window.showErrorMessage("The 'dotnet' command was not found. Install the .NET SDK or set aspireWorkspace.dotnetPath.");
     }
   };
 
@@ -69,7 +69,10 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     // A visible terminal: the gateway's log is there, Ctrl+C stops it, and any prompt is the CLI's own.
-    runToolInTerminal("Aspire Workspace Gateway", ["start"]);
+    if (runToolInTerminal("Aspire Workspace Gateway", ["start"]) === undefined) {
+      await toolMissing();
+      return;
+    }
     setTimeout(() => void workspace.refreshState(), 2500);
   };
 
@@ -100,7 +103,10 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const runInTerminal = (name: string, args: readonly string[]): void => {
-    runToolInTerminal(name, args);
+    if (runToolInTerminal(name, args) === undefined) {
+      void toolMissing();
+      return;
+    }
     // No --yes, ever: init and trust show what they will do and ask in the terminal.
     setTimeout(() => void workspace.refreshAll().then(refreshSettings), 4000);
   };
