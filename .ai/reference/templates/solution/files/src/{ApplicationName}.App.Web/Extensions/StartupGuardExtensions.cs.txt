@@ -1,0 +1,49 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
+namespace AspireWorkspace.Extensions;
+
+/// <summary>
+/// Refuses to start outside Development unless callers are authorized by default, or anonymous access is set on purpose.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The same rule as the API host (<c>AspireWorkspace.Service.Api</c>, <c>StartupGuardExtensions</c>). The web head
+/// serves the UI, and its form posts reach the API through the Blazor circuit, so it follows the same default.
+/// </para>
+/// <para>
+/// In Development the guard does nothing. Elsewhere the host stops unless <c>AuthorizationOptions.FallbackPolicy</c>
+/// is set or <c>Security:AllowAnonymous</c> is true. The scaffold configures neither.
+/// </para>
+/// </remarks>
+public static class StartupGuardExtensions
+{
+    /// <summary>The configuration key that states anonymous access is intended outside Development.</summary>
+    public const string AllowAnonymousKey = "Security:AllowAnonymous";
+
+    /// <summary>
+    /// Stops the start-up outside Development when no default authorization policy is configured and anonymous access is not allowed.
+    /// </summary>
+    /// <param name="app">The built application.</param>
+    /// <returns>The same application, so calls can be chained.</returns>
+    /// <exception cref="InvalidOperationException">Outside Development, with neither a fallback policy nor the anonymous key set to true.</exception>
+    public static WebApplication EnsureSecureStartup(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>(AllowAnonymousKey))
+            return app;
+
+        var fallbackPolicy = app.Services.GetService<IOptions<AuthorizationOptions>>()?.Value.FallbackPolicy;
+        if (fallbackPolicy is not null)
+            return app;
+
+        throw new InvalidOperationException(
+            "Refusing to start outside Development: no default authorization policy is configured. " +
+            "Set AuthorizationOptions.FallbackPolicy, or set " + AllowAnonymousKey +
+            " to true to allow anonymous callers on purpose.");
+    }
+}

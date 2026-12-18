@@ -1,0 +1,13 @@
+@using System.Net.Http
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+@using AspireWorkspace.Abstractions.Services
+@using AspireWorkspace.Components
+@using AspireWorkspace.Layouts
+@using AspireWorkspace.Models
+@using AspireWorkspace.Pages.{Entities}

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Asp.Versioning.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AspireWorkspace.Domains\AspireWorkspace.Domains.csproj" />
+    <ProjectReference Include="..\AspireWorkspace.Models\AspireWorkspace.Models.csproj" />
+  </ItemGroup>
+</Project>

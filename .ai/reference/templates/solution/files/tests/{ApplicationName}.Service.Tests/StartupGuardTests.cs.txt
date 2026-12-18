@@ -1,0 +1,89 @@
+using System.Net;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using AspireWorkspace.Service.Api.Extensions;
+
+namespace AspireWorkspace.Service.Tests;
+
+/// <summary>
+/// Covers the startup guard. Development starts with no authorization configured. Any other environment refuses to
+/// start unless a default authorization policy is set or anonymous access is allowed on purpose.
+/// </summary>
+[TestClass]
+public sealed class StartupGuardTests
+{
+    [TestMethod]
+    public async Task Development_WithoutAuthorization_Starts()
+    {
+        // Arrange
+        await using var factory = CreateFactory("Development");
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/health");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public void Production_WithoutAuthorization_RefusesToStart()
+    {
+        // Arrange
+        using var factory = CreateFactory("Production");
+
+        // Act
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            factory.CreateClient();
+        });
+
+        // Assert: the message names the switch an operator must set.
+        StringAssert.Contains(exception.Message, StartupGuardExtensions.AllowAnonymousKey);
+    }
+
+    [TestMethod]
+    public async Task Production_WithAnonymousAccessAllowed_Starts()
+    {
+        // Arrange
+        await using var factory = CreateFactory("Production", builder =>
+            builder.UseSetting(StartupGuardExtensions.AllowAnonymousKey, "true"));
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/health");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Production_WithDefaultFallbackPolicy_Starts()
+    {
+        // Arrange
+        await using var factory = CreateFactory("Production", builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddAuthorization(options =>
+                    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())));
+        using var client = factory.CreateClient();
+
+        // Act
+        using var response = await client.GetAsync("/health");
+
+        // Assert
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static WebApplicationFactory<Program> CreateFactory(string environment, Action<IWebHostBuilder>? configure = null)
+    {
+        return new CustomWebApplicationFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment(environment);
+            configure?.Invoke(builder);
+        });
+    }
+}

@@ -23,3 +23,20 @@ run/
 *.pfx
 *.key
 *.key.pem
+
+# AI Workspace Manager: resolver cache and platform links
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ai/tmp/
+.claude/skills/
+.claude/agents/
+.github/skills/
+.github/agents/
+.github/instructions/
+.github/prompts/
+.claude/commands/
+.claude/instructions/
+.claude/rules/*.instructions.md
+.agents/skills/
+.github/hooks/

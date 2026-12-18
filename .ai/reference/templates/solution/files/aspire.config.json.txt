@@ -1,0 +1,6 @@
+{
+  "appHost": {
+    "path": "src/AspireWorkspace.AppHost/AspireWorkspace.AppHost.csproj",
+    "language": "csharp"
+  }
+}

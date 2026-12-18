@@ -1,0 +1,125 @@
+// =============================================================================
+// GET BY ID QUERY
+// Shape: the rendered Items sample (GetItemByIdQuery, GetItemByIdQueryHandler).
+// The handler projects straight to the model, so no entity leaves the handler.
+// =============================================================================
+
+// File: AspireWorkspace.Domains/Features/{Entities}/Queries/Get{Entity}ById/Get{Entity}ByIdQuery.cs
+
+using ISynergy.Framework.CQRS.Queries;
+
+namespace AspireWorkspace.Domains.Features.{Entities}.Queries.Get{Entity}ById;
+
+/// <summary>
+/// Query to retrieve one {entity} by its identifier.
+/// </summary>
+/// <param name="{Entity}Id">The identifier of the {entity} to retrieve.</param>
+public sealed record Get{Entity}ByIdQuery(Guid {Entity}Id) : IQuery<Get{Entity}ByIdResponse>;
+
+
+// File: AspireWorkspace.Domains/Features/{Entities}/Queries/Get{Entity}ById/Get{Entity}ByIdResponse.cs
+
+namespace AspireWorkspace.Domains.Features.{Entities}.Queries.Get{Entity}ById;
+
+/// <summary>
+/// Response containing the requested {entity}, or null when it does not exist.
+/// </summary>
+/// <param name="{Entity}">The {entity} model, or null.</param>
+public sealed record Get{Entity}ByIdResponse(Models.{Entity}? {Entity});
+
+
+// File: AspireWorkspace.Domains/Features/{Entities}/Queries/Get{Entity}ById/Get{Entity}ByIdQueryHandler.cs
+
+using AspireWorkspace.Data.Abstractions;
+using ISynergy.Framework.CQRS.Queries;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace AspireWorkspace.Domains.Features.{Entities}.Queries.Get{Entity}ById;
+
+/// <summary>
+/// Handles retrieving the {entity} by its identifier.
+/// </summary>
+public sealed class Get{Entity}ByIdQueryHandler(
+    IDataContext dataContext,
+    ILogger<Get{Entity}ByIdQueryHandler> logger)
+    : IQueryHandler<Get{Entity}ByIdQuery, Get{Entity}ByIdResponse>
+{
+    /// <inheritdoc />
+    public async Task<Get{Entity}ByIdResponse> HandleAsync(
+        Get{Entity}ByIdQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        logger.LogDebug("Retrieving {Entity} {EntityId}", query.{Entity}Id);
+
+        var model = await dataContext.{Entities}
+            .Where(e => e.{Entity}Id == query.{Entity}Id)
+            .Select(e => new Models.{Entity}(/* map e to the model constructor, property by property */))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new Get{Entity}ByIdResponse(model);
+    }
+}
+
+
+// =============================================================================
+// GET LIST QUERY
+// =============================================================================
+
+// File: AspireWorkspace.Domains/Features/{Entities}/Queries/Get{Entities}List/Get{Entities}ListQuery.cs
+
+using ISynergy.Framework.CQRS.Queries;
+
+namespace AspireWorkspace.Domains.Features.{Entities}.Queries.Get{Entities}List;
+
+/// <summary>
+/// Query to retrieve all {entities}.
+/// </summary>
+public sealed record Get{Entities}ListQuery() : IQuery<Get{Entities}ListResponse>;
+
+
+// File: AspireWorkspace.Domains/Features/{Entities}/Queries/Get{Entities}List/Get{Entities}ListResponse.cs
+
+namespace AspireWorkspace.Domains.Features.{Entities}.Queries.Get{Entities}List;
+
+/// <summary>
+/// Response containing the {entities}, ordered by name.
+/// </summary>
+/// <param name="{Entities}">The {entities} as models.</param>
+public sealed record Get{Entities}ListResponse(IReadOnlyList<Models.{Entity}> {Entities});
+
+
+// File: AspireWorkspace.Domains/Features/{Entities}/Queries/Get{Entities}List/Get{Entities}ListQueryHandler.cs
+
+using AspireWorkspace.Data.Abstractions;
+using ISynergy.Framework.CQRS.Queries;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace AspireWorkspace.Domains.Features.{Entities}.Queries.Get{Entities}List;
+
+/// <summary>
+/// Handles retrieving all {entities}.
+/// </summary>
+public sealed class Get{Entities}ListQueryHandler(
+    IDataContext dataContext,
+    ILogger<Get{Entities}ListQueryHandler> logger)
+    : IQueryHandler<Get{Entities}ListQuery, Get{Entities}ListResponse>
+{
+    /// <inheritdoc />
+    public async Task<Get{Entities}ListResponse> HandleAsync(
+        Get{Entities}ListQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        logger.LogDebug("Retrieving all {entities}");
+
+        var models = await dataContext.{Entities}
+            .OrderBy(e => e.Name)
+            .Select(e => new Models.{Entity}(/* map e to the model constructor, property by property */))
+            .ToListAsync(cancellationToken);
+
+        logger.LogDebug("Retrieved {Count} {entities}", models.Count);
+
+        return new Get{Entities}ListResponse(models);
+    }
+}
