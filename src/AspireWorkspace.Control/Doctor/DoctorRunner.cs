@@ -215,13 +215,12 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
 
                 try
                 {
-                    using var client = new TcpClient();
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                     timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                    await client.ConnectAsync(uri.Host, uri.Port, timeout.Token);
+                    await CanConnectAsync(uri.Host, uri.Port, timeout.Token);
                     results.Add(new DoctorCheck(id, label, DoctorStatus.Ok, $"{endpoint.Url} reachable"));
                 }
-                catch (Exception ex) when (ex is SocketException or OperationCanceledException)
+                catch (Exception ex) when (ex is SocketException or OperationCanceledException or AggregateException)
                 {
                     results.Add(new DoctorCheck(id, label, DoctorStatus.Warning, $"{endpoint.Url} is not accepting connections (the resource may still be starting or stopped)."));
                 }
@@ -229,5 +228,30 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         }
 
         return results;
+    }
+    // "localhost" resolves to ::1 first; Windows retries a refused loopback connect for about two seconds, which
+    // would eat the whole timeout before 127.0.0.1 is tried. Connect to every address at once; one success is enough.
+    private static async Task CanConnectAsync(string host, int port, CancellationToken cancellationToken)
+    {
+        var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
+        var attempts = addresses.Select(async address =>
+        {
+            using var client = new TcpClient(address.AddressFamily);
+            await client.ConnectAsync(address, port, cancellationToken);
+        }).ToList();
+
+        while (attempts.Count > 0)
+        {
+            var done = await Task.WhenAny(attempts);
+            attempts.Remove(done);
+            if (done.IsCompletedSuccessfully)
+            {
+                return;
+            }
+            if (attempts.Count == 0)
+            {
+                await done; // rethrow the last failure
+            }
+        }
     }
 }
