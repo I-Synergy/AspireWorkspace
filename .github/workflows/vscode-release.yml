@@ -47,7 +47,7 @@ jobs:
     # The environment `production` is restricted to the `main` branch, so a feature branch cannot publish even
     # if it runs this workflow. The Open VSX publisher registration must name this repository
     # (I-Synergy/AspireWorkspace), the workflow file `vscode-release.yml` and the environment `production`,
-    # otherwise the token exchange is rejected. The Marketplace needs the secret VSCE_PAT in that environment.
+    # otherwise the token exchange is rejected. The Marketplace uses the same trusted publisher (vsce --oidc), so no VSCE_PAT secret is needed.
     environment: production
     name: Version, publish and tag
     runs-on: ubuntu-latest
@@ -141,9 +141,8 @@ jobs:
         if: steps.check.outputs.skip != 'true'
         working-directory: extensions/vscode
         env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
           VERSION: ${{ steps.build.outputs.build_number }}
-        run: npx --no-install vsce publish --packagePath "aspireworkspace-${VERSION}.vsix"
+        run: npx --no-install vsce publish --oidc --packagePath "aspireworkspace-${VERSION}.vsix"
 
       - name: Publish to Open VSX
         if: steps.check.outputs.skip != 'true'
