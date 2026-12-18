@@ -13,6 +13,7 @@ var issuer = WorkspaceSettings.Load().StableUrl("identity");
 var rsa = RSA.Create(2048);
 var key = new RsaSecurityKey(rsa) { KeyId = Guid.NewGuid().ToString("N")[..8] };
 
+app.MapGet("/", () => Results.Text("Identity sample: OpenID Connect issuer at " + issuer));
 app.MapGet("/health", () => Results.Ok(new { status = "ok", issuer }));
 app.MapGet("/.well-known/openid-configuration", () => Results.Json(new
 {
