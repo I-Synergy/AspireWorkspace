@@ -2,9 +2,23 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "type": "npm",
+      "script": "build",
+      "label": "build-extension",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "type": "npm",
+      "script": "build:core",
+      "label": "build-core",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    },
+    {
       "label": "build",
-      "type": "shell",
-      "command": "npm run build && npm run build:core",
+      "dependsOn": ["build-extension", "build-core"],
+      "dependsOrder": "sequence",
       "problemMatcher": [],
       "group": { "kind": "build", "isDefault": true }
     }
