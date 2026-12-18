@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<TargetFrameworks>net10.0</TargetFrameworks>
 		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
@@ -11,10 +11,22 @@
 		<RootNamespace>AspireWorkspace.Tool</RootNamespace>
 		<AssemblyName>AspireWorkspace.Tool</AssemblyName>
 		<InvariantGlobalization>true</InvariantGlobalization>
-		<!-- A tool is a console app, not an ASP.NET site: no static web assets, no launchSettings. -->
-		<EnableDefaultContentItems>false</EnableDefaultContentItems>
-		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<!-- A tool is a console app that hosts Kestrel, not an ASP.NET site: no web.config, no static web assets. All types are internal. -->
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<IncludeSymbols>false</IncludeSymbols>
+		<IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
+		<StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
 	</PropertyGroup>
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<Using Include="Microsoft.AspNetCore.Builder" />
+		<Using Include="Microsoft.AspNetCore.Hosting" />
+		<Using Include="Microsoft.AspNetCore.Http" />
+		<Using Include="Microsoft.AspNetCore.Routing" />
+		<Using Include="Microsoft.Extensions.DependencyInjection" />
+		<Using Include="Microsoft.Extensions.Hosting" />
+		<Using Include="Microsoft.Extensions.Logging" />
+	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Yarp.ReverseProxy" />
 		<PackageReference Include="System.CommandLine" />
