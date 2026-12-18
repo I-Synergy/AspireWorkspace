@@ -33,6 +33,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\AspireWorkspace.Core\AspireWorkspace.Core.csproj" />
+		<ProjectReference Include="..\AspireWorkspace.Control\AspireWorkspace.Control.csproj" />
 	</ItemGroup>
 	<ItemGroup>
 		<InternalsVisibleTo Include="AspireWorkspace.Tool.Tests" />

@@ -9,5 +9,16 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 * `AspireWorkspace.Core`: per-process endpoint directory (`<name>/<pid>.json`, atomic writes, liveness by pid and start time), settings (environment, `settings.json`, defaults), stable URL builder that omits port 443, name-constrained development CA with a `*.<domain>` leaf and a local CRL, and `WorkspaceHttp.CreateTrustingHandler`.
 * `AspireWorkspace.Hosting`: `PublishToWorkspace`, `ReferenceWorkspace` (`StableName`, `Direct`) and `WithWorkspaceEnvironment`.
 * `AspireWorkspace.Tool`: the `aspire-workspace` tool with `init`, `start`, `stop`, `list`, `doctor`, `trust` and `untrust`, and the YARP gateway (host routes, newest live entry wins with fallbacks, loopback-only listeners and destinations, health endpoint, graceful 404, CRL endpoint).
+* `aspire-workspace doctor --json`: machine-readable report with `schemaVersion`, stable check ids and a `fix` hint per check (pinned by a golden test).
+* `aspire-workspace status [--json]`: read-only gateway, settings and CA snapshot (pinned by a golden test).
+* Internal, unpublished `AspireWorkspace.Control` project (doctor checks and gateway lock, moved out of the tool; bundled into it). It contains no trust-store code, enforced by a test. Groundwork for the VS Code extension.
+* VS Code extension (`extensions/vscode`, not published yet): status bar item with start/stop, services view with open-in-browser, doctor checklist webview with `init`/`trust`/`start` buttons, and port/domain editing with confirmation. A .NET background process (`AspireWorkspace.VSCode.Core`, NDJSON over stdio) reuses Core and Control; every state-changing action is the real CLI in a visible terminal.
+* Workspace file (`aspire-workspace.json`): `aspire-workspace add`, `remove`, `up` and `down`, and `--file` on `list` and `doctor`. `up` reuses a running AppHost of the same name; `down` stops only what its own `up` started and names other projects that use it. The VS Code extension gets **Add AppHost...** (folder picker), **Up**, **Down** and views scoped to the file.
+* `vscode-ci.yml`: typecheck, tests and VSIX packaging for the extension.
 * Samples (Identity and Consumer AppHosts) and `scripts/Run-Sample.ps1`.
 * CI with trusted publishing to nuget.org.
+
+### Fixed
+
+* `doctor`: the gateway check validates the certificate against the real name instead of `127.0.0.1`, and the service reachability probe prefers IPv4 (a refused `::1` connect no longer eats the whole timeout on Windows).
+* Samples: Identity and Consumer answer 200 on `/`.

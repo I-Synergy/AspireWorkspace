@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using AspireWorkspace.Control.Gateway;
 using AspireWorkspace.Endpoints;
 
 namespace AspireWorkspace.Tool.Gateway;

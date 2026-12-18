@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<RootNamespace>AspireWorkspace.Control</RootNamespace>
+		<!-- Internal building block shared by the tool and the VS Code extension sidecar. Never published: its API is free to change. -->
+		<IsPackable>false</IsPackable>
+		<Description>Doctor checks and gateway lock shared by the aspire-workspace tool and the VS Code extension. Contains no trust-store code.</Description>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\AspireWorkspace.Core\AspireWorkspace.Core.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="AspireWorkspace.Tool" />
+		<InternalsVisibleTo Include="AspireWorkspace.Tool.Tests" />
+		<InternalsVisibleTo Include="AspireWorkspace.Control.Tests" />
+		<InternalsVisibleTo Include="AspireWorkspace.VSCode.Core" />
+		<InternalsVisibleTo Include="AspireWorkspace.VSCode.Core.Tests" />
+	</ItemGroup>
+</Project>

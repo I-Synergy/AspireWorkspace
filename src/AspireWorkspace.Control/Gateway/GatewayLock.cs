@@ -1,7 +1,7 @@
 using System.Text.Json;
 using AspireWorkspace.Endpoints;
 
-namespace AspireWorkspace.Tool.Gateway;
+namespace AspireWorkspace.Control.Gateway;
 
 /// <summary>Single-instance guard: an exclusively opened lock file plus a small info file for <c>stop</c>, <c>list</c> and <c>doctor</c>.</summary>
 internal sealed class GatewayLock : IDisposable

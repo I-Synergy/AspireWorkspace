@@ -26,6 +26,7 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapGet("/", () => Results.Text("Consumer sample: validates tokens issued by " + authority));
 app.MapGet("/health", () => "ok");
 app.MapGet("/config", () => new { authority, ca = caPath });
 app.MapGet("/whoami", (HttpContext context) => new { sub = context.User.FindFirst("sub")?.Value, iss = context.User.FindFirst("iss")?.Value }).RequireAuthorization();

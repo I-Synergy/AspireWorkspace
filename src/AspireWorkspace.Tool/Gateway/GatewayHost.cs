@@ -4,12 +4,14 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Yarp.ReverseProxy.Forwarder;
 using Yarp.ReverseProxy.Configuration;
 
+using AspireWorkspace.Control.Gateway;
+
 namespace AspireWorkspace.Tool.Gateway;
 
 /// <summary>Builds the gateway: a Kestrel host bound to loopback only, serving YARP routes derived from the endpoint directory.</summary>
 internal static class GatewayHost
 {
-    public const string HealthPath = "/__workspace/health";
+    public const string HealthPath = GatewayPaths.Health;
 
     public static GatewayInstance Create(GatewayOptions options, Action<ILoggingBuilder>? configureLogging = null)
     {

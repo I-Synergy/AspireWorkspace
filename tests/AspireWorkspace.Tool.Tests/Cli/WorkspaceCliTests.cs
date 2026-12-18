@@ -40,7 +40,7 @@ public sealed class WorkspaceCliTests
     {
         using var h = new Harness();
         var names = WorkspaceCli.Create(h.Context).Subcommands.Select(c => c.Name).Order().ToArray();
-        CollectionAssert.AreEqual(new[] { "doctor", "init", "list", "start", "stop", "trust", "untrust" }, names);
+        CollectionAssert.AreEqual(new[] { "add", "doctor", "down", "init", "list", "remove", "start", "status", "stop", "trust", "untrust", "up" }, names);
     }
 
     [TestMethod]
@@ -50,6 +50,8 @@ public sealed class WorkspaceCliTests
         var root = WorkspaceCli.Create(h.Context);
         Assert.IsEmpty(root.Parse(["init", "--trust", "--yes"]).Errors);
         Assert.IsEmpty(root.Parse(["list", "--json"]).Errors);
+        Assert.IsEmpty(root.Parse(["doctor", "--json"]).Errors);
+        Assert.IsEmpty(root.Parse(["status", "--json"]).Errors);
         Assert.IsNotEmpty(root.Parse(["list", "--nope"]).Errors);
         Assert.IsNotEmpty(root.Parse(["bogus"]).Errors);
     }
@@ -170,6 +172,69 @@ public sealed class WorkspaceCliTests
         StringAssert.Contains(output, "[ok  ] Certificates");
         StringAssert.Contains(output, "[ok  ] Directory");
         StringAssert.Contains(output, "[warn] Gateway: not running");
+    }
+
+    [TestMethod]
+    public async Task Doctor_Json_WritesTheReport_AndKeepsTheExitCode()
+    {
+        using var h = new Harness();
+        var code = await h.RunAsync("doctor", "--json");
+        Assert.AreEqual(1, code);
+
+        using var document = JsonDocument.Parse(h.Out.ToString());
+        var root = document.RootElement;
+        Assert.AreEqual(1, root.GetProperty("schemaVersion").GetInt32());
+        Assert.IsFalse(root.GetProperty("ok").GetBoolean());
+        var certificates = root.GetProperty("checks").EnumerateArray().First(c => c.GetProperty("id").GetString() == "certificates");
+        Assert.AreEqual("failed", certificates.GetProperty("status").GetString());
+        Assert.AreEqual("init", certificates.GetProperty("fix").GetString());
+    }
+
+    [TestMethod]
+    public async Task Doctor_Json_AfterInit_IsOkAndOffersStartForTheGateway()
+    {
+        using var h = new Harness();
+        await h.RunAsync("init");
+        h.Out.GetStringBuilder().Clear();
+        var code = await h.RunAsync("doctor", "--json");
+
+        using var document = JsonDocument.Parse(h.Out.ToString());
+        var gateway = document.RootElement.GetProperty("checks").EnumerateArray().First(c => c.GetProperty("id").GetString() == "gateway");
+        Assert.AreEqual("warning", gateway.GetProperty("status").GetString());
+        Assert.AreEqual("start", gateway.GetProperty("fix").GetString());
+        Assert.AreEqual(document.RootElement.GetProperty("ok").GetBoolean() ? 0 : 1, code);
+        Assert.IsEmpty(h.Trust.Thumbprints, "doctor must never touch the trust store");
+    }
+
+    [TestMethod]
+    public async Task Status_Json_ReportsGatewayAndCa_WithoutChangingAnything()
+    {
+        using var h = new Harness();
+        Assert.AreEqual(0, await h.RunAsync("status", "--json"));
+        using (var before = JsonDocument.Parse(h.Out.ToString()))
+        {
+            Assert.AreEqual(1, before.RootElement.GetProperty("schemaVersion").GetInt32());
+            Assert.IsFalse(before.RootElement.GetProperty("gateway").GetProperty("running").GetBoolean());
+            Assert.IsFalse(before.RootElement.GetProperty("ca").GetProperty("exists").GetBoolean());
+        }
+
+        Assert.IsFalse(Directory.Exists(h.Settings.CertificatesPath), "status must not create certificates");
+
+        await h.RunAsync("init");
+        h.Out.GetStringBuilder().Clear();
+        Assert.AreEqual(0, await h.RunAsync("status", "--json"));
+        using var after = JsonDocument.Parse(h.Out.ToString());
+        Assert.IsTrue(after.RootElement.GetProperty("ca").GetProperty("exists").GetBoolean());
+        Assert.IsEmpty(h.Trust.Thumbprints, "status must never touch the trust store");
+    }
+
+    [TestMethod]
+    public async Task Status_PrintsReadableSummary()
+    {
+        using var h = new Harness();
+        Assert.AreEqual(0, await h.RunAsync("status"));
+        StringAssert.Contains(h.Out.ToString(), "Gateway: not running");
+        StringAssert.Contains(h.Out.ToString(), "CA: missing");
     }
 
     [TestMethod]

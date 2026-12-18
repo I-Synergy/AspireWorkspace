@@ -1,5 +1,6 @@
 using System.CommandLine;
 using AspireWorkspace.Certificates;
+using AspireWorkspace.Control.Gateway;
 using AspireWorkspace.Tool.Gateway;
 
 namespace AspireWorkspace.Tool.Cli;

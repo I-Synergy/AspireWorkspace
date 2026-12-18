@@ -1,6 +1,6 @@
 using System.CommandLine;
 using System.Text.Json;
-using AspireWorkspace.Endpoints;
+using AspireWorkspace.Control.Services;
 
 namespace AspireWorkspace.Tool.Cli;
 
@@ -12,21 +12,20 @@ internal static class ListCommand
     {
         var json = new Option<bool>("--json") { Description = "Write machine-readable JSON." };
         var command = new Command("list", "List the live services published by AppHosts.");
+        var file = WorkspaceFileOption.Create();
         command.Options.Add(json);
+        command.Options.Add(file);
         command.SetAction(parse =>
         {
             var settings = context.LoadSettings();
-            var byName = new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName();
-            var rows = byName.OrderBy(p => p.Key, StringComparer.Ordinal)
-                .SelectMany(p => p.Value.Select((entry, index) => new ListRow(
-                    entry.Name,
-                    entry.Endpoints.FirstOrDefault(e => e.Scheme == "https")?.Url,
-                    entry.Endpoints.FirstOrDefault(e => e.Scheme == "http")?.Url,
-                    settings.StableUrl(entry.Name),
-                    entry.AppHostPid,
-                    entry.UpdatedUtc,
-                    index == 0)))
-                .ToList();
+            var scope = WorkspaceFileOption.ReadScope(context, parse.GetValue(file));
+            if (scope.Error is not null)
+            {
+                context.Error.WriteLine(scope.Error);
+                return 1;
+            }
+
+            var rows = ServiceList.Read(settings, scope.Names).ToList();
 
             if (parse.GetValue(json))
             {
