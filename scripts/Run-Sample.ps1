@@ -125,7 +125,7 @@ try {
 
     # 1. AppHost without gateway: must warn, not fail.
     $identity = Start-AppHost 'identity-apphost' 'Identity.AppHost'
-    $ok = Wait-Until { (Get-Entries 'identity').Count -ge 1 }
+    $ok = Wait-Until { @(Get-Entries 'identity').Count -ge 1 }
     Add-Result 'Identity AppHost publishes its entry without a gateway' $ok
     $warned = Wait-Until { (Get-Content (Join-Path $run 'identity-apphost.out.log') -Raw -ErrorAction SilentlyContinue) -match 'gateway is not reachable' } 20
     Add-Result 'AppHost warns when the gateway is not running (and keeps running)' ($warned -and -not $identity.HasExited)
