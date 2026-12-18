@@ -13,6 +13,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 {
     options.Authority = authority;
     options.RequireHttpsMetadata = true;
+    options.MapInboundClaims = false;
     options.TokenValidationParameters.ValidateAudience = true;
     options.TokenValidationParameters.ValidAudience = "consumer";
     options.BackchannelHttpHandler = WorkspaceHttp.CreateTrustingHandler(caPath);

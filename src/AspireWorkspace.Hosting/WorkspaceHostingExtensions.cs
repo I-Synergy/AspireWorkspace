@@ -99,7 +99,9 @@ public static class WorkspaceHostingExtensions
             catch (TimeoutException ex)
             {
                 var message = $"Resource '{builder.Resource.Name}' references workspace service '{name}' in Direct mode, but no live entry appeared within {wait.TotalSeconds:0.#}s in '{settings.DirectoryPath}'. Start the AppHost that publishes '{name}', or use WorkspaceReferenceMode.StableName.";
+                // The resource logger shows it in the dashboard's console log of the resource; the AppHost logger prints it in the AppHost output.
                 context.Logger?.LogError("{Message}", message);
+                TryGetAppHostLogger(context)?.LogError("{Message}", message);
                 throw new InvalidOperationException(message, ex);
             }
         });
@@ -123,6 +125,18 @@ public static class WorkspaceHostingExtensions
             context.EnvironmentVariables[WorkspaceSettings.PortVariable] = settings.GatewayPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
             context.EnvironmentVariables["ASPIRE_WORKSPACE_CA"] = Path.Combine(settings.CertificatesPath, "ca.pem");
         });
+    }
+
+    private static ILogger? TryGetAppHostLogger(EnvironmentCallbackContext context)
+    {
+        try
+        {
+            return context.ExecutionContext.Services.GetService<ILoggerFactory>()?.CreateLogger("AspireWorkspace");
+        }
+        catch (InvalidOperationException)
+        {
+            return null; // no service provider (unit tests)
+        }
     }
 
     private static void WarnWhenGatewayIsDown(ILogger logger, WorkspaceSettings settings)
