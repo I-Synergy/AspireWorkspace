@@ -62,8 +62,15 @@ export function runTool(args: readonly string[]): Promise<ToolResult> {
         reject(error);
         return;
       }
-      const code = error ? (typeof (error as { code?: unknown }).code === "number" ? (error as { code: number }).code : 1) : 0;
-      resolve({ code, stdout, stderr });
+      resolve({ code: exitCodeOf(error), stdout, stderr });
     });
   });
+}
+
+function exitCodeOf(error: Error | null): number {
+  if (!error) {
+    return 0;
+  }
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "number" ? code : 1;
 }

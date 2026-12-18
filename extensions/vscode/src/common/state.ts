@@ -64,6 +64,13 @@ export function groupServices(rows: ServiceRow[]): { name: string; rows: Service
     byName.set(row.name, list);
   }
   return [...byName.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .sort(([a], [b]) => compareOrdinal(a, b))
     .map(([name, list]) => ({ name, rows: [...list].sort((a, b) => Number(b.active) - Number(a.active)) }));
+}
+
+function compareOrdinal(a: string, b: string): number {
+  if (a < b) {
+    return -1;
+  }
+  return a > b ? 1 : 0;
 }

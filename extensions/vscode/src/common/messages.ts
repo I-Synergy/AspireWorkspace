@@ -31,5 +31,6 @@ export function parseWebviewMessage(value: unknown): WebviewCommand | undefined 
 
 /** The doctor's `fix` hint maps to exactly one webview command. */
 export function commandForFix(fix: "init" | "trust" | "start" | "up"): WebviewCommand {
-  return fix === "init" ? "runInit" : fix === "trust" ? "runTrust" : fix === "up" ? "runUp" : "startGateway";
+  const commands: Record<typeof fix, WebviewCommand> = { init: "runInit", trust: "runTrust", up: "runUp", start: "startGateway" };
+  return commands[fix];
 }

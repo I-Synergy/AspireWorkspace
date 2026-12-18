@@ -5,6 +5,7 @@ import { gatewayState, statusBarModel } from "../common/state.ts";
 import { isSafeUrl } from "../common/urls.ts";
 import { runDotnetToolInstall, runTool, runToolInTerminal, toolPath } from "./cli.ts";
 import { DoctorView } from "./doctor-view.ts";
+import { confirmationDetail, currentValue, savedMessage, validateSetting } from "./settings-prompt.ts";
 import { ServicesTree } from "./services-tree.ts";
 import { Workspace } from "./workspace.ts";
 
@@ -125,9 +126,10 @@ export function activate(context: vscode.ExtensionContext): void {
       return;
     }
     if (!confirmedUp.has(file)) {
+      const listing = hosts.map((h) => "- " + h.name + ": " + h.path).join("\n");
       const choice = await vscode.window.showWarningMessage(
         "Start the AppHosts listed in this workspace file?",
-        { modal: true, detail: `${file}\n\nRuns 'aspire-workspace up' in a terminal, which starts these projects with 'dotnet run' (running code from this repository):\n${hosts.map((h) => `- ${h.name}: ${h.path}`).join("\n")}\n\nAppHosts that already run are reused, not started again.` },
+        { modal: true, detail: `${file}\n\nRuns 'aspire-workspace up' in a terminal, which starts these projects with 'dotnet run' (running code from this repository):\n${listing}\n\nAppHosts that already run are reused, not started again.` },
         "Start",
       );
       if (choice !== "Start") {
@@ -139,7 +141,7 @@ export function activate(context: vscode.ExtensionContext): void {
     runInTerminal("Aspire Workspace: up", ["up", "--file", file]);
   };
 
-  const runDown = async (): Promise<void> => {
+  const runDown = (): void => {
     const file = currentFile();
     if (!file) {
       void vscode.window.showInformationMessage("No workspace file found for this folder.");
@@ -221,38 +223,24 @@ export function activate(context: vscode.ExtensionContext): void {
       void vscode.window.showErrorMessage("The current settings could not be read.");
       return;
     }
-    const overridden = kind === "port" ? current.portOverriddenByEnvironment : current.domainOverriddenByEnvironment;
-    const variable = kind === "port" ? "ASPIRE_WORKSPACE_PORT" : "ASPIRE_WORKSPACE_DOMAIN";
     const value = await vscode.window.showInputBox({
       title: kind === "port" ? "Gateway port" : "Workspace domain",
       prompt: kind === "port" ? "Port the gateway listens on (443 omits the port in stable URLs)." : "Domain below which every service gets its stable name (must resolve to loopback).",
-      value: kind === "port" ? String(current.port) : current.domain,
-      validateInput: (text) => {
-        if (kind === "port") {
-          const n = Number(text);
-          return Number.isInteger(n) && n >= 1 && n <= 65535 ? undefined : "Enter a port between 1 and 65535.";
-        }
-        return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i.test(text.trim().replace(/^\./, "")) ? undefined : "Use dot separated labels of letters, digits and '-'.";
-      },
+      value: currentValue(kind, current),
+      validateInput: (text) => validateSetting(kind, text),
     });
-    if (value === undefined || value.trim() === (kind === "port" ? String(current.port) : current.domain)) {
+    if (value === undefined || value.trim() === currentValue(kind, current)) {
       return;
     }
     const gatewayRunning = gatewayState(workspace.current) === "running";
-    const details = [
-      `This writes ${current.filePath}, which every AppHost, the gateway and the tools on this machine share.`,
-      overridden ? `${variable} is set in the environment and still wins over this file; change it where it is set.` : "",
-      gatewayRunning ? "The running gateway keeps its old value until you restart it." : "",
-      kind === "domain" ? "A new domain needs a new CA: run init afterwards, and trust again." : "",
-    ].filter(Boolean).join("\n\n");
-    const choice = await vscode.window.showWarningMessage(`Change the ${kind} to ${value.trim()}?`, { modal: true, detail: details }, "Write settings.json");
+    const choice = await vscode.window.showWarningMessage(`Change the ${kind} to ${value.trim()}?`, { modal: true, detail: confirmationDetail(kind, current, gatewayRunning) }, "Write settings.json");
     if (choice !== "Write settings.json") {
       return;
     }
     try {
       await workspace.setSettings(kind === "port" ? { port: Number(value) } : { domain: value.trim() });
       await refreshSettings();
-      void vscode.window.showInformationMessage(`Saved. ${gatewayRunning ? "Restart the gateway to apply it. " : ""}${kind === "domain" ? "Run init, then trust." : ""}`.trim());
+      void vscode.window.showInformationMessage(savedMessage(kind, gatewayRunning));
     } catch (e) {
       void vscode.window.showErrorMessage(`Could not write the settings: ${e instanceof Error ? e.message : String(e)}`);
     }

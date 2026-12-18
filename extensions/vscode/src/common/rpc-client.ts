@@ -22,6 +22,18 @@ export interface RpcClientOptions {
   onStderr?: (line: string) => void;
 }
 
+/** A promise with its settle functions; a rejection nobody awaits is not an unhandled one. */
+function deferredReady(): { promise: Promise<void>; resolve: () => void; reject: (error: Error) => void } {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  promise.catch(() => undefined);
+  return { promise, resolve, reject };
+}
+
 /**
  * NDJSON client for the sidecar: one JSON frame per line, requests matched by id, events pushed by the
  * server. Works on plain streams so it can be tested without a process.
@@ -32,9 +44,7 @@ export class RpcClient {
   private buffer = "";
   private closed = false;
   private readonly timeoutMs: number;
-  private readonly readyPromise: Promise<void>;
-  private resolveReady!: () => void;
-  private rejectReady!: (error: Error) => void;
+  private readonly ready$ = deferredReady();
 
   private readonly input: Writable;
   private readonly options: RpcClientOptions;
@@ -43,11 +53,6 @@ export class RpcClient {
     this.input = input;
     this.options = options;
     this.timeoutMs = options.requestTimeoutMs ?? 30_000;
-    this.readyPromise = new Promise<void>((resolve, reject) => {
-      this.resolveReady = resolve;
-      this.rejectReady = reject;
-    });
-    this.readyPromise.catch(() => undefined);
     output.setEncoding("utf8");
     output.on("data", (chunk: string) => this.onData(chunk));
     output.on("end", () => this.close(new RpcError("closed", "The background process ended.")));
@@ -66,7 +71,7 @@ export class RpcClient {
 
   /** Resolves when the server's ready frame arrived. */
   ready(): Promise<void> {
-    return this.readyPromise;
+    return this.ready$.promise;
   }
 
   get isClosed(): boolean {
@@ -104,7 +109,7 @@ export class RpcClient {
       return;
     }
     this.closed = true;
-    this.rejectReady(reason);
+    this.ready$.reject(reason);
     for (const [, entry] of this.pending) {
       clearTimeout(entry.timer);
       entry.reject(reason);
@@ -145,7 +150,7 @@ export class RpcClient {
     }
 
     if (frame["ready"] === true) {
-      this.resolveReady();
+      this.ready$.resolve();
       return;
     }
     if (typeof frame["event"] === "string") {

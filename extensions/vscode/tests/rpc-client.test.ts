@@ -23,7 +23,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 test("ready frame resolves ready()", async () => {
   const { client, send } = pair();
   send({ ready: true, protocol: 1 });
-  await client.ready();
+  await assert.doesNotReject(client.ready());
 });
 
 test("a response is matched to its request by id", async () => {
