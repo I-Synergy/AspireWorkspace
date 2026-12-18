@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ContractError, parseDoctor, parseServices, parseSettings, parseStatus } from "../src/common/protocol.ts";
+import { ContractError, parseDoctor, parseServices, parseSettings, parseStatus, parseCandidates, parseWorkspaceFile } from "../src/common/protocol.ts";
 
 const status = {
   schemaVersion: 1,
@@ -56,4 +56,19 @@ test("parseServices and parseSettings validate their rows", () => {
   assert.throws(() => parseServices([{ name: 1 }]), ContractError);
   const settings = parseSettings({ domain: "d", port: 1, crlPort: 2, fileDomain: null, filePort: null, domainOverriddenByEnvironment: false, portOverriddenByEnvironment: true, filePath: "p" });
   assert.equal(settings.portOverriddenByEnvironment, true);
+});
+
+test("parseWorkspaceFile accepts no file and a list, and rejects the wrong shape", () => {
+  assert.deepEqual(parseWorkspaceFile({ filePath: null, appHosts: [] }), { filePath: null, appHosts: [] });
+  const info = parseWorkspaceFile({ filePath: "C:/r/aspire-workspace.json", appHosts: [{ name: "identity", path: "../i", shared: true, running: false }] });
+  assert.equal(info.appHosts[0]?.shared, true);
+  assert.throws(() => parseWorkspaceFile({ filePath: null, appHosts: "x" }), /not an array/);
+  assert.throws(() => parseWorkspaceFile({ filePath: null, appHosts: [{ name: "a", path: "b", shared: "yes", running: false }] }), /not a boolean/);
+});
+
+test("parseCandidates and the 'up' fix", () => {
+  assert.deepEqual(parseCandidates([{ project: "C:/a.csproj", suggestedName: "a" }]), [{ project: "C:/a.csproj", suggestedName: "a" }]);
+  assert.throws(() => parseCandidates({}), /not an array/);
+  const report = parseDoctor({ schemaVersion: 1, ok: true, checks: [{ id: "service:x", name: "Service x", status: "warning", detail: "d", fix: "up" }] });
+  assert.equal(report.checks[0]?.fix, "up");
 });

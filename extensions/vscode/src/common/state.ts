@@ -1,4 +1,4 @@
-import type { DoctorReport, ServiceRow, StatusReport } from "./protocol.ts";
+import type { DoctorReport, ServiceRow, StatusReport, WorkspaceFileInfo } from "./protocol.ts";
 
 /** What the status bar and the views show. "unknown" is the fail-closed state: never shown as healthy. */
 export type GatewayState = "running" | "stopped" | "unknown" | "unavailable";
@@ -7,6 +7,10 @@ export interface WorkspaceSnapshot {
   status?: StatusReport;
   services: ServiceRow[];
   doctor?: DoctorReport;
+  /** The workspace file above the opened folder; services and doctor are scoped to it when present. */
+  workspaceFile?: WorkspaceFileInfo;
+  /** Set when the workspace file exists but is invalid; everything stays unscoped until it is fixed. */
+  workspaceFileError?: string;
   /** Set when the sidecar or its contract is not usable. */
   unavailable?: string;
   /** Set when the last status/doctor answer was rejected by the contract check. */

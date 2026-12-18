@@ -27,6 +27,11 @@ internal static class WorkspaceFileEditor
         }
 
         var relative = Path.GetRelativePath(existing.Directory, project).Replace('\\', '/');
+        if (Path.IsPathRooted(relative))
+        {
+            throw new WorkspaceFileException($"The AppHost ({project}) cannot be written as a path relative to {existing.FilePath} (different drive). Keep the workspace file and its AppHosts on the same drive.");
+        }
+
         var shared = relative.StartsWith("../", StringComparison.Ordinal);
         var updated = existing with { AppHosts = [.. existing.AppHosts, new WorkspaceAppHost(serviceName, relative, shared)] };
         WorkspaceFileStore.Write(updated);

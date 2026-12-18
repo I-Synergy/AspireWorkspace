@@ -42,7 +42,9 @@ export function activate(context: vscode.ExtensionContext): void {
     doctorView.update(snapshot, settings, workspace.isDoctorBusy);
     void vscode.commands.executeCommand("setContext", "aspireWorkspace.gatewayRunning", gatewayState(snapshot) === "running");
     void vscode.commands.executeCommand("setContext", "aspireWorkspace.unavailable", Boolean(snapshot.unavailable));
-    void vscode.commands.executeCommand("setContext", "aspireWorkspace.noServices", snapshot.services.length === 0);
+    const listed = snapshot.workspaceFile?.appHosts.length ?? 0;
+    void vscode.commands.executeCommand("setContext", "aspireWorkspace.noServices", snapshot.services.length === 0 && listed === 0);
+    void vscode.commands.executeCommand("setContext", "aspireWorkspace.hasWorkspaceFile", Boolean(snapshot.workspaceFile?.filePath) && listed > 0);
   };
 
   const toolMissing = async (): Promise<void> => {
@@ -111,6 +113,106 @@ export function activate(context: vscode.ExtensionContext): void {
     setTimeout(() => void workspace.refreshAll().then(refreshSettings), 4000);
   };
 
+  const confirmedUp = new Set(context.workspaceState.get<string[]>("aspireWorkspace.confirmedUp", []));
+
+  const currentFile = (): string | undefined => workspace.current.workspaceFile?.filePath ?? undefined;
+
+  const runUp = async (): Promise<void> => {
+    const file = currentFile();
+    const hosts = workspace.current.workspaceFile?.appHosts ?? [];
+    if (!file || hosts.length === 0) {
+      void vscode.window.showInformationMessage("No AppHosts are listed yet. Use 'Aspire Workspace: Add AppHost...' first.");
+      return;
+    }
+    if (!confirmedUp.has(file)) {
+      const choice = await vscode.window.showWarningMessage(
+        "Start the AppHosts listed in this workspace file?",
+        { modal: true, detail: `${file}\n\nRuns 'aspire-workspace up' in a terminal, which starts these projects with 'dotnet run' (running code from this repository):\n${hosts.map((h) => `- ${h.name}: ${h.path}`).join("\n")}\n\nAppHosts that already run are reused, not started again.` },
+        "Start",
+      );
+      if (choice !== "Start") {
+        return;
+      }
+      confirmedUp.add(file);
+      await context.workspaceState.update("aspireWorkspace.confirmedUp", [...confirmedUp]);
+    }
+    runInTerminal("Aspire Workspace: up", ["up", "--file", file]);
+  };
+
+  const runDown = async (): Promise<void> => {
+    const file = currentFile();
+    if (!file) {
+      void vscode.window.showInformationMessage("No workspace file found for this folder.");
+      return;
+    }
+    // Only what 'up' started is stopped; the CLI names other projects that still use a shared AppHost.
+    runInTerminal("Aspire Workspace: down", ["down", "--file", file]);
+  };
+
+  const addAppHost = async (): Promise<void> => {
+    const folder = workspace.folder();
+    if (!folder) {
+      void vscode.window.showInformationMessage("Open a folder first: the workspace file is saved in it.");
+      return;
+    }
+    const picked = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: "Select AppHost folder", title: "Select the folder that contains the AppHost", defaultUri: vscode.Uri.file(folder) });
+    const chosen = picked?.[0]?.fsPath;
+    if (!chosen) {
+      return;
+    }
+    try {
+      const candidates = await workspace.candidates(chosen);
+      if (candidates.length === 0) {
+        void vscode.window.showWarningMessage(`No Aspire AppHost project found in ${chosen} (looked at the folder and its direct sub folders).`);
+        return;
+      }
+      const candidate = candidates.length === 1
+        ? candidates[0]
+        : (await vscode.window.showQuickPick(candidates.map((c) => ({ label: c.suggestedName, description: c.project, c })), { title: "Which AppHost?" }))?.c;
+      if (!candidate) {
+        return;
+      }
+      const name = await vscode.window.showInputBox({
+        title: "Service name",
+        prompt: "The name this AppHost publishes with PublishToWorkspace(...)",
+        value: candidate.suggestedName,
+        validateInput: (text) => (/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(text) ? undefined : "Use 1-63 lower-case letters, digits or '-'."),
+      });
+      if (!name) {
+        return;
+      }
+      let file = currentFile();
+      if (!file) {
+        file = `${folder}${folder.endsWith("/") || folder.endsWith("\\") ? "" : "/"}aspire-workspace.json`;
+        const create = await vscode.window.showWarningMessage("Create aspire-workspace.json?", { modal: true, detail: `${file}\n\nIt lists the AppHosts of this project. Commit it with the repository.` }, "Create");
+        if (create !== "Create") {
+          return;
+        }
+      }
+      await workspace.addAppHost(file, candidate.project, name);
+    } catch (e) {
+      void vscode.window.showErrorMessage(`Could not add the AppHost: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
+  const removeAppHost = async (arg?: unknown): Promise<void> => {
+    const file = currentFile();
+    const hosts = workspace.current.workspaceFile?.appHosts ?? [];
+    if (!file || hosts.length === 0) {
+      return;
+    }
+    const preset = typeof arg === "object" && arg !== null && "label" in arg && typeof (arg as { label: unknown }).label === "string" ? (arg as { label: string }).label : undefined;
+    const name = preset ?? (await vscode.window.showQuickPick(hosts.map((h) => h.name), { title: "Remove which AppHost from the workspace file?" }));
+    if (!name) {
+      return;
+    }
+    try {
+      await workspace.removeAppHost(file, name);
+    } catch (e) {
+      void vscode.window.showErrorMessage(`Could not remove the AppHost: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
   const changeSetting = async (kind: "port" | "domain"): Promise<void> => {
     let current: SettingsSnapshot;
     try {
@@ -165,6 +267,9 @@ export function activate(context: vscode.ExtensionContext): void {
       case "runInit":
         runInTerminal("Aspire Workspace: init", ["init"]);
         break;
+      case "runUp":
+        await runUp();
+        break;
       case "runTrust":
         runInTerminal("Aspire Workspace: trust", ["trust"]);
         break;
@@ -195,6 +300,10 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("aspireWorkspace.toggleGateway", () => (gatewayState(workspace.current) === "running" ? handle("stopGateway") : handle("startGateway"))),
     vscode.commands.registerCommand("aspireWorkspace.runInit", () => handle("runInit")),
     vscode.commands.registerCommand("aspireWorkspace.runTrust", () => handle("runTrust")),
+    vscode.commands.registerCommand("aspireWorkspace.up", () => handle("runUp")),
+    vscode.commands.registerCommand("aspireWorkspace.down", runDown),
+    vscode.commands.registerCommand("aspireWorkspace.addAppHost", addAppHost),
+    vscode.commands.registerCommand("aspireWorkspace.removeAppHost", removeAppHost),
     vscode.commands.registerCommand("aspireWorkspace.changePort", () => handle("changePort")),
     vscode.commands.registerCommand("aspireWorkspace.changeDomain", () => handle("changeDomain")),
     vscode.commands.registerCommand("aspireWorkspace.installTool", installTool),

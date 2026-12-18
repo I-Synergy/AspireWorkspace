@@ -17,7 +17,7 @@ export type HostToWebview = { type: "state"; state: ViewState };
  * The only messages the webview may send: a closed set with no arguments. Nothing a webview sends can
  * name a program, a path or a flag; each type maps to one fixed host action.
  */
-export const WEBVIEW_COMMANDS = ["refresh", "runInit", "runTrust", "startGateway", "stopGateway", "changePort", "changeDomain"] as const;
+export const WEBVIEW_COMMANDS = ["refresh", "runInit", "runTrust", "runUp", "startGateway", "stopGateway", "changePort", "changeDomain"] as const;
 export type WebviewCommand = (typeof WEBVIEW_COMMANDS)[number];
 export type WebviewToHost = { type: WebviewCommand };
 
@@ -30,6 +30,6 @@ export function parseWebviewMessage(value: unknown): WebviewCommand | undefined 
 }
 
 /** The doctor's `fix` hint maps to exactly one webview command. */
-export function commandForFix(fix: "init" | "trust" | "start"): WebviewCommand {
-  return fix === "init" ? "runInit" : fix === "trust" ? "runTrust" : "startGateway";
+export function commandForFix(fix: "init" | "trust" | "start" | "up"): WebviewCommand {
+  return fix === "init" ? "runInit" : fix === "trust" ? "runTrust" : fix === "up" ? "runUp" : "startGateway";
 }

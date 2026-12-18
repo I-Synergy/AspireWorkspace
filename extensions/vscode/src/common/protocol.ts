@@ -14,7 +14,7 @@ export class ContractError extends Error {
 }
 
 export type CheckStatus = "ok" | "warning" | "failed";
-export type FixCommand = "init" | "trust" | "start";
+export type FixCommand = "init" | "trust" | "start" | "up";
 
 export interface GatewayInfo {
   running: boolean;
@@ -55,6 +55,24 @@ export interface ServiceRow {
   appHostPid: number;
   updatedUtc: string;
   active: boolean;
+}
+
+export interface WorkspaceAppHostInfo {
+  name: string;
+  path: string;
+  shared: boolean;
+  running: boolean;
+}
+
+/** The aspire-workspace.json above the opened folder, or filePath null when there is none. */
+export interface WorkspaceFileInfo {
+  filePath: string | null;
+  appHosts: WorkspaceAppHostInfo[];
+}
+
+export interface AppHostCandidate {
+  project: string;
+  suggestedName: string;
 }
 
 export interface SettingsSnapshot {
@@ -174,7 +192,7 @@ export function parseDoctor(value: unknown): DoctorReport {
       }
       const fix = strOrNull(c, "fix");
       // An unknown fix is dropped rather than trusted: the UI only ever offers commands it knows.
-      const knownFix = fix === "init" || fix === "trust" || fix === "start" ? fix : null;
+      const knownFix = fix === "init" || fix === "trust" || fix === "start" || fix === "up" ? fix : null;
       return { id: str(c, "id"), name: str(c, "name"), status, detail: str(c, "detail"), fix: knownFix };
     }),
   };
@@ -210,4 +228,29 @@ export function parseSettings(value: unknown): SettingsSnapshot {
     portOverriddenByEnvironment: bool(o, "portOverriddenByEnvironment"),
     filePath: str(o, "filePath"),
   };
+}
+
+export function parseWorkspaceFile(value: unknown): WorkspaceFileInfo {
+  const o = obj(value, "workspace file");
+  const hosts = o["appHosts"];
+  if (!Array.isArray(hosts)) {
+    throw new ContractError("'appHosts' is not an array");
+  }
+  return {
+    filePath: strOrNull(o, "filePath"),
+    appHosts: hosts.map((raw) => {
+      const h = obj(raw, "appHost");
+      return { name: str(h, "name"), path: str(h, "path"), shared: bool(h, "shared"), running: bool(h, "running") };
+    }),
+  };
+}
+
+export function parseCandidates(value: unknown): AppHostCandidate[] {
+  if (!Array.isArray(value)) {
+    throw new ContractError("candidates is not an array");
+  }
+  return value.map((raw) => {
+    const c = obj(raw, "candidate");
+    return { project: str(c, "project"), suggestedName: str(c, "suggestedName") };
+  });
 }

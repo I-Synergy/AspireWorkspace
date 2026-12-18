@@ -32,4 +32,5 @@ test("no webview command carries --yes or any argument surface", () => {
   assert.equal(commandForFix("init"), "runInit");
   assert.equal(commandForFix("trust"), "runTrust");
   assert.equal(commandForFix("start"), "startGateway");
+  assert.equal(commandForFix("up"), "runUp");
 });

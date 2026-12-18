@@ -25,7 +25,7 @@ function button(label: string, command: WebviewCommand, busy: boolean, primary =
 }
 
 const ICON: Record<DoctorCheck["status"], string> = { ok: "\u2714", warning: "\u26A0", failed: "\u2716" };
-const FIX_LABEL: Record<NonNullable<DoctorCheck["fix"]>, string> = { init: "Run init\u2026", trust: "Run trust\u2026", start: "Start gateway" };
+const FIX_LABEL: Record<NonNullable<DoctorCheck["fix"]>, string> = { init: "Run init\u2026", trust: "Run trust\u2026", start: "Start gateway", up: "Run up" };
 
 function render(state: ViewState): void {
   app.replaceChildren();

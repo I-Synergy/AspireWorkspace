@@ -6,7 +6,8 @@ import type { ServiceRow } from "../common/protocol.ts";
 type Node =
   | { kind: "service"; name: string; rows: ServiceRow[] }
   | { kind: "url"; label: string; url: string }
-  | { kind: "info"; label: string; description?: string };
+  | { kind: "info"; label: string; description?: string }
+  | { kind: "listed"; label: string; description: string };
 
 export class ServicesTree implements vscode.TreeDataProvider<Node> {
   private readonly emitter = new vscode.EventEmitter<Node | undefined>();
@@ -37,6 +38,13 @@ export class ServicesTree implements vscode.TreeDataProvider<Node> {
       item.resourceUri = undefined;
       return item;
     }
+    if (node.kind === "listed") {
+      const item = new vscode.TreeItem(node.label);
+      item.description = node.description;
+      item.iconPath = new vscode.ThemeIcon("circle-outline");
+      item.contextValue = "listedAppHost";
+      return item;
+    }
     const item = new vscode.TreeItem(node.label);
     item.description = node.description;
     item.iconPath = new vscode.ThemeIcon("info");
@@ -45,7 +53,17 @@ export class ServicesTree implements vscode.TreeDataProvider<Node> {
 
   getChildren(node?: Node): Node[] {
     if (!node) {
-      return groupServices(this.snapshot.services).map((g) => ({ kind: "service", name: g.name, rows: g.rows }));
+      const nodes: Node[] = groupServices(this.snapshot.services).map((g) => ({ kind: "service", name: g.name, rows: g.rows }));
+      if (this.snapshot.workspaceFileError) {
+        nodes.push({ kind: "info", label: "aspire-workspace.json is invalid", description: this.snapshot.workspaceFileError });
+      }
+      // AppHosts the project lists but that are not running: shown dimmed, never as a failure.
+      for (const host of this.snapshot.workspaceFile?.appHosts ?? []) {
+        if (!host.running) {
+          nodes.push({ kind: "listed", label: host.name, description: `not running${host.shared ? " (shared)" : ""} \u2013 run 'up'` });
+        }
+      }
+      return nodes;
     }
     if (node.kind !== "service") {
       return [];

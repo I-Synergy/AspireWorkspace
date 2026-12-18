@@ -6,6 +6,7 @@ See and control your [AspireWorkspace](https://github.com/I-Synergy/AspireWorksp
 
 * **Status bar**: gateway running (with its port), stopped, or unknown. Click to start or stop it.
 * **Services** (activity bar): every live service with its stable URL, direct https/http URLs and AppHost pid; open in the browser or copy. A second AppHost publishing the same name shows up as a fallback.
+* **Workspace file**: **Add AppHost...** opens a folder picker, finds the AppHost project and lists it in `aspire-workspace.json` (created after a confirmation). **Up** and **Down** run `aspire-workspace up`/`down` in a terminal (the first `up` per file asks first, because it runs `dotnet run` on the listed projects). The services view and the doctor then consider only the listed AppHosts; listed ones that are not running show dimmed.
 * **Doctor**: the `aspire-workspace doctor` checks as a checklist, with a button per problem (`Run init`, `Run trust`, `Start gateway`) and the gateway port and domain with a **Change...** button.
 
 ## What it never does silently

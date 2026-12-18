@@ -1,6 +1,6 @@
 # Plan: workspace file (`aspire-workspace.json`) with `up` / `down`
 
-Status: PROPOSED. Owner agreed with the semantics in section "Decided". Items under "Open" use the stated default unless the owner says otherwise. No code written.
+Status: DONE (see .ai/completed/workspace-file.md).
 
 ## Problem
 

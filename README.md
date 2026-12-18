@@ -91,9 +91,31 @@ A step-by-step guide (install, trusting the CA, wiring AppHosts, settings, troub
 | `aspire-workspace list [--json]` | Live services: name, direct URLs, stable URL, AppHost pid, whether the entry is the active one or a fallback. |
 | `aspire-workspace status [--json]` | Read-only snapshot: gateway running (pid, port), domain, ports, endpoint directory, CA expiry and whether the system trusts it. `--json` writes `{ schemaVersion, domain, port, crlPort, directory, gateway: { running, pid, port, startUtc }, ca: { exists, notAfter, trusted } }` (`trusted` is `null` when there is no certificate). |
 | `aspire-workspace doctor [--json]` | Certificates and expiry, port, directory permissions, name resolution, gateway health, CRL endpoint, system trust, reachability of every live service. Exit code 1 on blocking problems. `--json` writes `{ schemaVersion, ok, checks: [{ id, name, status, detail, fix }] }` (`status`: `ok`/`warning`/`failed`; `fix`: the command that addresses it - `init`, `trust`, `start` - or `null`; ids are stable). |
+| `aspire-workspace add <appHost> [--name <n>] [--file <f>]` | Add an AppHost (project file or its folder) to the workspace file, creating `aspire-workspace.json` when needed. The path is stored relative to the file. |
+| `aspire-workspace remove <name> [--file <f>]` | Remove an AppHost from the workspace file. Stops nothing. |
+| `aspire-workspace up [--file <f>]` | Start the AppHosts listed in the workspace file with `dotnet run --project`. An AppHost that already runs (same name) is reused, not started again. |
+| `aspire-workspace down [--file <f>]` | Stop only the AppHosts that this file's `up` started. Anything that already ran stays up, and the output names other projects that use a shared AppHost. |
 | `aspire-workspace trust [--yes]` / `untrust [--yes]` | Explicitly add or remove the CA in `Cert:\CurrentUser\Root` (Windows). Prints what it will do and asks first. Other platforms print instructions. |
 
 Nothing ever changes a trust store, the hosts file or a firewall unless you run `trust`.
+
+### Workspace file
+
+`aspire-workspace.json` in a project's repository lists the AppHosts that project works with: its own and references to others, for example a shared identity AppHost that lives elsewhere. `list` and `doctor` accept `--file` to consider only those, so an AppHost the project does not depend on is never reported as unhealthy; a listed one that is not running is a warning that points at `up`.
+
+```json
+{
+  "version": 1,
+  "appHosts": [
+    { "name": "consumer", "path": "Consumer.AppHost" },
+    { "name": "identity", "path": "../Identity.AppHost", "shared": true }
+  ]
+}
+```
+
+* `name` is the service name the AppHost publishes with `PublishToWorkspace`. `path` is a project file or a folder, relative to the file (same drive). `shared` is informational.
+* There is one instance per name, as with a hosted identity provider: projects link to it. `up` reuses a running one, and `down` stops only what its own `up` started, so only the project that started identity can stop it. If other projects still use it, `down` says so. The record of what `up` started is `up-state.json` next to `settings.json`.
+* `up` runs code from the repository (`dotnet run`), so only use it on repositories you trust. It never touches trust stores, the hosts file or the firewall.
 
 ## Settings
 
