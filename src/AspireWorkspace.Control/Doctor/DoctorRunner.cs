@@ -120,9 +120,24 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         try
         {
             using var handler = WorkspaceHttp.CreateTrustingHandler(store.CaCertificatePath);
-            handler.SslOptions.TargetHost = $"doctor.{settings.Domain}";
+            // Request the real name (so the certificate name is validated against it) but connect to loopback.
+            var port = running.Port;
+            handler.ConnectCallback = async (_, token) =>
+            {
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), token).ConfigureAwait(false);
+                    return new NetworkStream(socket, ownsSocket: true);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            };
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
-            using var response = await client.GetAsync($"https://127.0.0.1:{running.Port}{GatewayPaths.Health}", cancellationToken);
+            using var response = await client.GetAsync($"https://doctor.{settings.Domain}:{running.Port}{GatewayPaths.Health}", cancellationToken);
             return response.IsSuccessStatusCode
                 ? new DoctorCheck("gateway", "Gateway", DoctorStatus.Ok, $"healthy on port {running.Port}")
                 : new DoctorCheck("gateway", "Gateway", DoctorStatus.Failed, $"health endpoint returned {(int)response.StatusCode}");
