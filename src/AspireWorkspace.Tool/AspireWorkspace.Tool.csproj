@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<OutputType>Exe</OutputType>
+		<PackageId>AspireWorkspace.Tool</PackageId>
+		<Description>The aspire-workspace dotnet tool: a per-machine YARP gateway that serves every Aspire AppHost's services at stable https://&lt;service&gt;.dev.localhost names, plus init, trust, list and doctor commands.</Description>
+		<PackageTags>aspire;dotnet-aspire;dotnet-tool;gateway;yarp;localhost;development</PackageTags>
+		<PackAsTool>true</PackAsTool>
+		<ToolCommandName>aspire-workspace</ToolCommandName>
+		<RootNamespace>AspireWorkspace.Tool</RootNamespace>
+		<AssemblyName>AspireWorkspace.Tool</AssemblyName>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<!-- A tool is a console app, not an ASP.NET site: no static web assets, no launchSettings. -->
+		<EnableDefaultContentItems>false</EnableDefaultContentItems>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Yarp.ReverseProxy" />
+		<PackageReference Include="System.CommandLine" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\AspireWorkspace.Core\AspireWorkspace.Core.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="AspireWorkspace.Tool.Tests" />
+	</ItemGroup>
+</Project>
