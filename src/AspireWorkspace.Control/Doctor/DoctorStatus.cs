@@ -1,4 +1,4 @@
-namespace AspireWorkspace.Tool.Doctor;
+namespace AspireWorkspace.Control.Doctor;
 
 internal enum DoctorStatus
 {

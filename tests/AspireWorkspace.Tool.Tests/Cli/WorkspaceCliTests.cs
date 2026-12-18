@@ -50,6 +50,7 @@ public sealed class WorkspaceCliTests
         var root = WorkspaceCli.Create(h.Context);
         Assert.IsEmpty(root.Parse(["init", "--trust", "--yes"]).Errors);
         Assert.IsEmpty(root.Parse(["list", "--json"]).Errors);
+        Assert.IsEmpty(root.Parse(["doctor", "--json"]).Errors);
         Assert.IsNotEmpty(root.Parse(["list", "--nope"]).Errors);
         Assert.IsNotEmpty(root.Parse(["bogus"]).Errors);
     }
@@ -170,6 +171,38 @@ public sealed class WorkspaceCliTests
         StringAssert.Contains(output, "[ok  ] Certificates");
         StringAssert.Contains(output, "[ok  ] Directory");
         StringAssert.Contains(output, "[warn] Gateway: not running");
+    }
+
+    [TestMethod]
+    public async Task Doctor_Json_WritesTheReport_AndKeepsTheExitCode()
+    {
+        using var h = new Harness();
+        var code = await h.RunAsync("doctor", "--json");
+        Assert.AreEqual(1, code);
+
+        using var document = JsonDocument.Parse(h.Out.ToString());
+        var root = document.RootElement;
+        Assert.AreEqual(1, root.GetProperty("schemaVersion").GetInt32());
+        Assert.IsFalse(root.GetProperty("ok").GetBoolean());
+        var certificates = root.GetProperty("checks").EnumerateArray().First(c => c.GetProperty("id").GetString() == "certificates");
+        Assert.AreEqual("failed", certificates.GetProperty("status").GetString());
+        Assert.AreEqual("init", certificates.GetProperty("fix").GetString());
+    }
+
+    [TestMethod]
+    public async Task Doctor_Json_AfterInit_IsOkAndOffersStartForTheGateway()
+    {
+        using var h = new Harness();
+        await h.RunAsync("init");
+        h.Out.GetStringBuilder().Clear();
+        var code = await h.RunAsync("doctor", "--json");
+
+        using var document = JsonDocument.Parse(h.Out.ToString());
+        var gateway = document.RootElement.GetProperty("checks").EnumerateArray().First(c => c.GetProperty("id").GetString() == "gateway");
+        Assert.AreEqual("warning", gateway.GetProperty("status").GetString());
+        Assert.AreEqual("start", gateway.GetProperty("fix").GetString());
+        Assert.AreEqual(document.RootElement.GetProperty("ok").GetBoolean() ? 0 : 1, code);
+        Assert.IsEmpty(h.Trust.Thumbprints, "doctor must never touch the trust store");
     }
 
     [TestMethod]

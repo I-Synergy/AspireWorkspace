@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using AspireWorkspace.Control.Gateway;
 using AspireWorkspace.Tool.Gateway;
 
 namespace AspireWorkspace.Tool.Cli;

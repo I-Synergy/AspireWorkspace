@@ -154,7 +154,8 @@ jobs:
         shell: pwsh
         run: |
           $packages = @(Get-ChildItem -Path 'packages' -Filter *.nupkg)
-          $expected = @(Get-ChildItem -Path 'src' -Filter *.csproj -Recurse).Count
+          # Projects with <IsPackable>false</IsPackable> (internal building blocks such as AspireWorkspace.Control) produce no package.
+          $expected = @(Get-ChildItem -Path 'src' -Filter *.csproj -Recurse | Where-Object { (Get-Content $_.FullName -Raw) -notmatch '<IsPackable>\s*false\s*</IsPackable>' }).Count
           $problems = @()
           if ($packages.Count -ne $expected) {
             $problems += "Expected $expected package(s) for $expected src project(s), found $($packages.Count)."

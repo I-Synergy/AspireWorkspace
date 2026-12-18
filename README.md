@@ -88,7 +88,7 @@ A step-by-step guide (install, trusting the CA, wiring AppHosts, settings, troub
 | `aspire-workspace start` | Run the gateway in the foreground, bound to `127.0.0.1` and `::1`. A second `start` exits with a clear message. |
 | `aspire-workspace stop` | Stop the running gateway. |
 | `aspire-workspace list [--json]` | Live services: name, direct URLs, stable URL, AppHost pid, whether the entry is the active one or a fallback. |
-| `aspire-workspace doctor` | Certificates and expiry, port, directory permissions, name resolution, gateway health, CRL endpoint, system trust, reachability of every live service. Exit code 1 on blocking problems. |
+| `aspire-workspace doctor [--json]` | Certificates and expiry, port, directory permissions, name resolution, gateway health, CRL endpoint, system trust, reachability of every live service. Exit code 1 on blocking problems. `--json` writes `{ schemaVersion, ok, checks: [{ id, name, status, detail, fix }] }` (`status`: `ok`/`warning`/`failed`; `fix`: the command that addresses it - `init`, `trust`, `start` - or `null`; ids are stable). |
 | `aspire-workspace trust [--yes]` / `untrust [--yes]` | Explicitly add or remove the CA in `Cert:\CurrentUser\Root` (Windows). Prints what it will do and asks first. Other platforms print instructions. |
 
 Nothing ever changes a trust store, the hosts file or a firewall unless you run `trust`.
@@ -145,6 +145,7 @@ See [docs/architecture.md](https://github.com/I-Synergy/AspireWorkspace/blob/mai
 
 ```powershell
 dotnet build AspireWorkspace.slnx
+dotnet test tests/AspireWorkspace.Control.Tests
 dotnet test tests/AspireWorkspace.Core.Tests
 dotnet test tests/AspireWorkspace.Hosting.Tests
 dotnet test tests/AspireWorkspace.Tool.Tests

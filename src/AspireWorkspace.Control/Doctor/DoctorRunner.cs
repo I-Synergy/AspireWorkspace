@@ -4,9 +4,9 @@ using System.Security.Cryptography.X509Certificates;
 using AspireWorkspace.Certificates;
 using AspireWorkspace.Endpoints;
 using AspireWorkspace.Http;
-using AspireWorkspace.Tool.Gateway;
+using AspireWorkspace.Control.Gateway;
 
-namespace AspireWorkspace.Tool.Doctor;
+namespace AspireWorkspace.Control.Doctor;
 
 /// <summary>Runs the environment checks of <c>aspire-workspace doctor</c>.</summary>
 internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset now)
@@ -17,7 +17,7 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
     {
         var checks = new List<DoctorCheck>
         {
-            new("Settings", DoctorStatus.Ok, $"domain={settings.Domain} port={settings.GatewayPort} crlPort={settings.CrlPort} directory={settings.DirectoryPath}"),
+            new("settings", "Settings", DoctorStatus.Ok, $"domain={settings.Domain} port={settings.GatewayPort} crlPort={settings.CrlPort} directory={settings.DirectoryPath}"),
         };
 
         var store = new WorkspaceCertificateStore(settings.CertificatesPath);
@@ -38,34 +38,34 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         var status = store.Inspect(settings.Domain, settings.CrlPort);
         if (!status.CaExists || !status.LeafExists)
         {
-            yield return new DoctorCheck("Certificates", DoctorStatus.Failed, $"CA/leaf missing in {settings.CertificatesPath}. Run 'aspire-workspace init'.");
+            yield return new DoctorCheck("certificates", "Certificates", DoctorStatus.Failed, $"CA/leaf missing in {settings.CertificatesPath}. Run 'aspire-workspace init'.", "init");
             yield break;
         }
 
         yield return !status.CaMatchesDomain || !status.LeafMatchesDomain
-            ? new DoctorCheck("Certificates", DoctorStatus.Failed, $"They do not match domain '{settings.Domain}' / CRL port {settings.CrlPort}. Run 'aspire-workspace init' (a new CA needs trusting again if the domain changed).")
-            : new DoctorCheck("Certificates", DoctorStatus.Ok, $"CA and leaf cover *.{settings.Domain}");
+            ? new DoctorCheck("certificates", "Certificates", DoctorStatus.Failed, $"They do not match domain '{settings.Domain}' / CRL port {settings.CrlPort}. Run 'aspire-workspace init' (a new CA needs trusting again if the domain changed).", "init")
+            : new DoctorCheck("certificates", "Certificates", DoctorStatus.Ok, $"CA and leaf cover *.{settings.Domain}");
 
-        yield return Expiry("CA validity", status.CaNotAfter);
-        yield return Expiry("Leaf validity", status.LeafNotAfter);
+        yield return Expiry("ca-validity", "CA validity", status.CaNotAfter);
+        yield return Expiry("leaf-validity", "Leaf validity", status.LeafNotAfter);
         yield return status.CrlNextUpdate is { } next && next > now + ExpiryWarning
-            ? new DoctorCheck("CRL", DoctorStatus.Ok, $"valid until {next:yyyy-MM-dd}")
-            : new DoctorCheck("CRL", DoctorStatus.Warning, "missing or about to expire; 'aspire-workspace init' or 'start' regenerates it.");
+            ? new DoctorCheck("crl", "CRL", DoctorStatus.Ok, $"valid until {next:yyyy-MM-dd}")
+            : new DoctorCheck("crl", "CRL", DoctorStatus.Warning, "missing or about to expire; 'aspire-workspace init' or 'start' regenerates it.", "init");
     }
 
-    private DoctorCheck Expiry(string name, DateTimeOffset? notAfter)
+    private DoctorCheck Expiry(string id, string name, DateTimeOffset? notAfter)
     {
         if (notAfter is not { } expires)
         {
-            return new DoctorCheck(name, DoctorStatus.Failed, "unknown");
+            return new DoctorCheck(id, name, DoctorStatus.Failed, "unknown", "init");
         }
 
         var left = expires - now;
         return left <= TimeSpan.Zero
-            ? new DoctorCheck(name, DoctorStatus.Failed, $"expired on {expires:yyyy-MM-dd}. Run 'aspire-workspace init'.")
+            ? new DoctorCheck(id, name, DoctorStatus.Failed, $"expired on {expires:yyyy-MM-dd}. Run 'aspire-workspace init'.", "init")
             : left < ExpiryWarning
-                ? new DoctorCheck(name, DoctorStatus.Warning, $"expires in {left.Days} days ({expires:yyyy-MM-dd}); 'init' or 'start' renews it.")
-                : new DoctorCheck(name, DoctorStatus.Ok, $"valid until {expires:yyyy-MM-dd}");
+                ? new DoctorCheck(id, name, DoctorStatus.Warning, $"expires in {left.Days} days ({expires:yyyy-MM-dd}); 'init' or 'start' renews it.", "init")
+                : new DoctorCheck(id, name, DoctorStatus.Ok, $"valid until {expires:yyyy-MM-dd}");
     }
 
     private DoctorCheck CheckDirectory()
@@ -79,18 +79,18 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new DoctorCheck("Directory", DoctorStatus.Failed, $"{settings.DirectoryPath} is not writable: {ex.Message}");
+            return new DoctorCheck("directory", "Directory", DoctorStatus.Failed, $"{settings.DirectoryPath} is not writable: {ex.Message}");
         }
 
         var isPrivate = DirectoryPermissions.IsPrivateToUser(settings.DirectoryPath, out var detail);
-        return new DoctorCheck("Directory", isPrivate ? DoctorStatus.Ok : DoctorStatus.Warning, $"writable; {detail}");
+        return new DoctorCheck("directory", "Directory", isPrivate ? DoctorStatus.Ok : DoctorStatus.Warning, $"writable; {detail}");
     }
 
     private DoctorCheck CheckPort(GatewayLockInfo? running)
     {
         if (running is not null)
         {
-            return new DoctorCheck("Port", DoctorStatus.Ok, $"{settings.GatewayPort} is used by the workspace gateway (pid {running.Pid})");
+            return new DoctorCheck("port", "Port", DoctorStatus.Ok, $"{settings.GatewayPort} is used by the workspace gateway (pid {running.Pid})");
         }
 
         try
@@ -98,11 +98,11 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
             using var listener = new TcpListener(IPAddress.Loopback, settings.GatewayPort);
             listener.Start();
             listener.Stop();
-            return new DoctorCheck("Port", DoctorStatus.Ok, $"{settings.GatewayPort} is free (gateway not running; start it with 'aspire-workspace start')");
+            return new DoctorCheck("port", "Port", DoctorStatus.Ok, $"{settings.GatewayPort} is free (gateway not running; start it with 'aspire-workspace start')");
         }
         catch (SocketException ex)
         {
-            return new DoctorCheck("Port", DoctorStatus.Failed, $"{settings.GatewayPort} is in use by another program ({ex.SocketErrorCode}). Set ASPIRE_WORKSPACE_PORT or free the port.");
+            return new DoctorCheck("port", "Port", DoctorStatus.Failed, $"{settings.GatewayPort} is in use by another program ({ex.SocketErrorCode}). Set ASPIRE_WORKSPACE_PORT or free the port.");
         }
     }
 
@@ -110,12 +110,12 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
     {
         if (running is null)
         {
-            return new DoctorCheck("Gateway", DoctorStatus.Warning, "not running; stable URLs do not work until 'aspire-workspace start' runs.");
+            return new DoctorCheck("gateway", "Gateway", DoctorStatus.Warning, "not running; stable URLs do not work until 'aspire-workspace start' runs.", "start");
         }
 
         if (!File.Exists(store.CaCertificatePath))
         {
-            return new DoctorCheck("Gateway", DoctorStatus.Warning, "running, but the CA is missing so health cannot be verified.");
+            return new DoctorCheck("gateway", "Gateway", DoctorStatus.Warning, "running, but the CA is missing so health cannot be verified.", "init");
         }
 
         try
@@ -123,14 +123,14 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
             using var handler = WorkspaceHttp.CreateTrustingHandler(store.CaCertificatePath);
             handler.SslOptions.TargetHost = $"doctor.{settings.Domain}";
             using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
-            using var response = await client.GetAsync($"https://127.0.0.1:{running.Port}{GatewayHost.HealthPath}", cancellationToken);
+            using var response = await client.GetAsync($"https://127.0.0.1:{running.Port}{GatewayPaths.Health}", cancellationToken);
             return response.IsSuccessStatusCode
-                ? new DoctorCheck("Gateway", DoctorStatus.Ok, $"healthy on port {running.Port}")
-                : new DoctorCheck("Gateway", DoctorStatus.Failed, $"health endpoint returned {(int)response.StatusCode}");
+                ? new DoctorCheck("gateway", "Gateway", DoctorStatus.Ok, $"healthy on port {running.Port}")
+                : new DoctorCheck("gateway", "Gateway", DoctorStatus.Failed, $"health endpoint returned {(int)response.StatusCode}");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return new DoctorCheck("Gateway", DoctorStatus.Failed, $"health check failed: {ex.Message}");
+            return new DoctorCheck("gateway", "Gateway", DoctorStatus.Failed, $"health check failed: {ex.Message}");
         }
     }
 
@@ -138,18 +138,18 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
     {
         if (running is null)
         {
-            return new DoctorCheck("CRL endpoint", DoctorStatus.Ok, "not checked (gateway not running)");
+            return new DoctorCheck("crl-endpoint", "CRL endpoint", DoctorStatus.Ok, "not checked (gateway not running)");
         }
 
         try
         {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
             var bytes = await client.GetByteArrayAsync(WorkspaceCertificateStore.CrlUrl(settings.CrlPort), cancellationToken);
-            return new DoctorCheck("CRL endpoint", DoctorStatus.Ok, $"{WorkspaceCertificateStore.CrlUrl(settings.CrlPort)} serves {bytes.Length} bytes");
+            return new DoctorCheck("crl-endpoint", "CRL endpoint", DoctorStatus.Ok, $"{WorkspaceCertificateStore.CrlUrl(settings.CrlPort)} serves {bytes.Length} bytes");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            return new DoctorCheck("CRL endpoint", DoctorStatus.Warning, $"not served ({ex.Message}); Windows Schannel clients (curl) need --ssl-no-revoke until it is.");
+            return new DoctorCheck("crl-endpoint", "CRL endpoint", DoctorStatus.Warning, $"not served ({ex.Message}); Windows Schannel clients (curl) need --ssl-no-revoke until it is.");
         }
     }
 
@@ -160,12 +160,12 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         {
             var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken);
             return addresses.Length > 0 && addresses.All(IPAddress.IsLoopback)
-                ? new DoctorCheck("Name resolution", DoctorStatus.Ok, $"{host} -> {string.Join(", ", addresses.Select(a => a.ToString()))}")
-                : new DoctorCheck("Name resolution", DoctorStatus.Failed, $"{host} resolves to a non-loopback address: {string.Join(", ", addresses.Select(a => a.ToString()))}");
+                ? new DoctorCheck("name-resolution", "Name resolution", DoctorStatus.Ok, $"{host} -> {string.Join(", ", addresses.Select(a => a.ToString()))}")
+                : new DoctorCheck("name-resolution", "Name resolution", DoctorStatus.Failed, $"{host} resolves to a non-loopback address: {string.Join(", ", addresses.Select(a => a.ToString()))}");
         }
         catch (SocketException ex)
         {
-            return new DoctorCheck("Name resolution", DoctorStatus.Failed, $"{host} does not resolve ({ex.Message}). '*.localhost' must resolve to loopback; add hosts entries or use a domain that does.");
+            return new DoctorCheck("name-resolution", "Name resolution", DoctorStatus.Failed, $"{host} does not resolve ({ex.Message}). '*.localhost' must resolve to loopback; add hosts entries or use a domain that does.");
         }
     }
 
@@ -173,15 +173,15 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
     {
         if (!File.Exists(store.LeafCertificatePath) || !File.Exists(store.CaCertificatePath))
         {
-            return new DoctorCheck("System trust", DoctorStatus.Warning, "no certificates to check");
+            return new DoctorCheck("system-trust", "System trust", DoctorStatus.Warning, "no certificates to check", "init");
         }
 
         using var leaf = X509CertificateLoader.LoadCertificateFromFile(store.LeafCertificatePath);
         using var chain = new X509Chain();
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
         return chain.Build(leaf)
-            ? new DoctorCheck("System trust", DoctorStatus.Ok, ".NET trusts the CA through the system store (browsers, curl and HttpClient work out of the box)")
-            : new DoctorCheck("System trust", DoctorStatus.Warning, "the system store does not trust the CA. .NET clients can use WorkspaceHttp.CreateTrustingHandler; browsers/curl need 'aspire-workspace trust' or manual import.");
+            ? new DoctorCheck("system-trust", "System trust", DoctorStatus.Ok, ".NET trusts the CA through the system store (browsers, curl and HttpClient work out of the box)")
+            : new DoctorCheck("system-trust", "System trust", DoctorStatus.Warning, "the system store does not trust the CA. .NET clients can use WorkspaceHttp.CreateTrustingHandler; browsers/curl need 'aspire-workspace trust' or manual import.", "trust");
     }
 
     private async Task<IEnumerable<DoctorCheck>> CheckEntriesAsync(CancellationToken cancellationToken)
@@ -190,7 +190,7 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         var byName = new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName();
         if (byName.Count == 0)
         {
-            results.Add(new DoctorCheck("Services", DoctorStatus.Ok, "no live services published"));
+            results.Add(new DoctorCheck("services", "Services", DoctorStatus.Ok, "no live services published"));
             return results;
         }
 
@@ -200,9 +200,10 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
             {
                 var endpoint = entry.PreferredEndpoint;
                 var label = $"Service {name} (pid {entry.AppHostPid})";
+                var id = $"service:{name}:{entry.AppHostPid}";
                 if (endpoint is null || !Uri.TryCreate(endpoint.Url, UriKind.Absolute, out var uri))
                 {
-                    results.Add(new DoctorCheck(label, DoctorStatus.Warning, "no usable endpoint"));
+                    results.Add(new DoctorCheck(id, label, DoctorStatus.Warning, "no usable endpoint"));
                     continue;
                 }
 
@@ -212,11 +213,11 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                     timeout.CancelAfter(TimeSpan.FromSeconds(2));
                     await client.ConnectAsync(uri.Host, uri.Port, timeout.Token);
-                    results.Add(new DoctorCheck(label, DoctorStatus.Ok, $"{endpoint.Url} reachable"));
+                    results.Add(new DoctorCheck(id, label, DoctorStatus.Ok, $"{endpoint.Url} reachable"));
                 }
                 catch (Exception ex) when (ex is SocketException or OperationCanceledException)
                 {
-                    results.Add(new DoctorCheck(label, DoctorStatus.Warning, $"{endpoint.Url} is not accepting connections (the resource may still be starting or stopped)."));
+                    results.Add(new DoctorCheck(id, label, DoctorStatus.Warning, $"{endpoint.Url} is not accepting connections (the resource may still be starting or stopped)."));
                 }
             }
         }
