@@ -14,19 +14,27 @@ internal sealed class WorkspaceHandlers(Func<WorkspaceSettings> loadSettings, Fu
 {
     public static WorkspaceHandlers ForProcess() => new(WorkspaceSettings.Load, () => DateTimeOffset.UtcNow, SettingsEditor.ForProcess());
 
-    public IReadOnlyDictionary<string, RpcHandler> Create() => new Dictionary<string, RpcHandler>(StringComparer.Ordinal)
+    public IReadOnlyDictionary<string, RpcHandler> Create()
     {
-        ["status"] = (_, _) => Task.FromResult<object?>(StatusReport.Create(loadSettings())),
-        ["services"] = (_, _) => Task.FromResult<object?>(ServiceList.Read(loadSettings())),
-        ["doctor"] = DoctorAsync,
-        ["settings.get"] = (_, _) => Task.FromResult<object?>(settingsEditor.Read(loadSettings())),
-        ["settings.set"] = SetSettingsAsync,
-    };
+        var handlers = new Dictionary<string, RpcHandler>(StringComparer.Ordinal)
+        {
+            ["status"] = (_, _) => Task.FromResult<object?>(StatusReport.Create(loadSettings())),
+            ["services"] = (p, _) => Task.FromResult<object?>(ServiceList.Read(loadSettings(), WorkspaceFileHandlers.ScopeOf(p))),
+            ["doctor"] = DoctorAsync,
+            ["settings.get"] = (_, _) => Task.FromResult<object?>(settingsEditor.Read(loadSettings())),
+            ["settings.set"] = SetSettingsAsync,
+        };
+        foreach (var (name, handler) in new WorkspaceFileHandlers(loadSettings).Create())
+        {
+            handlers[name] = handler;
+        }
+
+        return handlers;
+    }
 
     private async Task<object?> DoctorAsync(JsonElement parameters, CancellationToken cancellationToken)
     {
-        _ = parameters;
-        var checks = await new DoctorRunner(loadSettings(), now()).RunAsync(cancellationToken).ConfigureAwait(false);
+        var checks = await new DoctorRunner(loadSettings(), now(), WorkspaceFileHandlers.ScopeOf(parameters)).RunAsync(cancellationToken).ConfigureAwait(false);
         return DoctorReport.Create(checks);
     }
 

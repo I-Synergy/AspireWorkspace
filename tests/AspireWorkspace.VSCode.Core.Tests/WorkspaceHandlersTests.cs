@@ -139,4 +139,43 @@ public sealed class WorkspaceHandlersTests
         Assert.IsTrue(monitor.Check());
         Assert.IsFalse(monitor.Check());
     }
+
+    [TestMethod]
+    public async Task WorkspaceFile_AddListRemove_AndScopedServices()
+    {
+        using var f = new Fixture();
+        var root = Path.Combine(Path.GetTempPath(), "aw-vsc-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var appHost = Path.Combine(root, "repo", "Consumer.AppHost");
+            Directory.CreateDirectory(appHost);
+            File.WriteAllText(Path.Combine(appHost, "Consumer.AppHost.csproj"), "<Project Sdk=\"Aspire.AppHost.Sdk/13.0.0\"/>");
+            var file = Path.Combine(root, "repo", "aspire-workspace.json");
+
+            var none = await f.CallAsync("workspace.get", new { folder = Path.Combine(root, "repo") });
+            Assert.AreEqual(JsonValueKind.Null, none.GetProperty("filePath").ValueKind);
+
+            var candidates = await f.CallAsync("workspace.candidates", new { folder = Path.Combine(root, "repo") });
+            Assert.AreEqual("consumer", candidates[0].GetProperty("suggestedName").GetString());
+
+            await f.CallAsync("workspace.add", new { file, project = candidates[0].GetProperty("project").GetString() });
+            new EndpointDirectoryWriter(f.Settings.DirectoryPath).Write(new ServiceEntry("consumer", Environment.ProcessId, ProcessLiveness.CurrentProcessStartUtc(), DateTime.UtcNow, [new EndpointInfo("https", "https://localhost:1")]));
+            new EndpointDirectoryWriter(f.Settings.DirectoryPath).Write(new ServiceEntry("unrelated", Environment.ProcessId, ProcessLiveness.CurrentProcessStartUtc(), DateTime.UtcNow, [new EndpointInfo("https", "https://localhost:2")]));
+
+            var got = await f.CallAsync("workspace.get", new { folder = Path.Combine(root, "repo") });
+            Assert.IsTrue(got.GetProperty("appHosts")[0].GetProperty("running").GetBoolean());
+
+            var scoped = await f.CallAsync("services", new { file });
+            Assert.AreEqual(1, scoped.GetArrayLength());
+            Assert.AreEqual(2, (await f.CallAsync("services")).GetArrayLength());
+
+            await Assert.ThrowsExactlyAsync<Protocol.RpcException>(() => f.CallAsync("workspace.add", new { file, project = appHost }));
+            await f.CallAsync("workspace.remove", new { file, name = "consumer" });
+            Assert.AreEqual(0, (await f.CallAsync("workspace.get", new { folder = Path.Combine(root, "repo") })).GetProperty("appHosts").GetArrayLength());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }
