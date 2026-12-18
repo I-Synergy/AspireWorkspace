@@ -46,6 +46,16 @@ In:
 
 Out (later): v2 topology map, publishing, auto-start on folder open.
 
+## Add an AppHost from the extension (owner request)
+
+The file is not edited by hand. In the extension a command "Aspire Workspace: Add AppHost..." opens the native folder picker (`showOpenDialog`, `canSelectFolders`). The sidecar (`workspace.addAppHost`) then:
+
+1. looks in the chosen folder (and its direct children) for an AppHost project: a `.csproj` that uses `Aspire.AppHost.Sdk` or references `Aspire.Hosting.AppHost`; if there are several, the extension lets the user pick one; if none, it reports that and changes nothing;
+2. derives the name from the project (editable in an input box), refuses a duplicate name;
+3. writes the path relative to the workspace file (creating `aspire-workspace.json` in the opened folder when it does not exist yet, after confirmation) and marks it `shared` when it lies outside the repo.
+
+"Remove AppHost" is the inverse, from the services view context menu. All file logic stays in .NET (Control), so the CLI can offer the same later (`aspire-workspace add <folder>`). The extension never writes the file itself.
+
 ## Security
 
 - Starting processes from a repo file is code execution. The file only names AppHost project paths; `up` runs only `dotnet run --project` on those, never an arbitrary command string from the file. In VS Code the extension runs it only in a trusted workspace (`untrustedWorkspaces.supported=false` already) and asks for confirmation on first `up` for a given file.
@@ -63,5 +73,6 @@ Out (later): v2 topology map, publishing, auto-start on folder open.
 - [ ] Control: StartedStateStore, UpRunner, DownRunner, used-by lookup, tests with fake process starter
 - [ ] Tool: `up`, `down`, `--file` on doctor/list/status
 - [ ] Doctor and services filtered by the file
-- [ ] Sidecar + extension: detect file, start/stop buttons, scoped views, "used by" message
+- [ ] Control: AppHost project detection, `AddAppHost`/`RemoveAppHost` (file edit, duplicate and path checks), tests
+- [ ] Sidecar + extension: detect file, folder picker "Add AppHost...", remove, start/stop buttons, scoped views, "used by" message
 - [ ] README, CHANGELOG, progress file moved to `.ai/completed/`
