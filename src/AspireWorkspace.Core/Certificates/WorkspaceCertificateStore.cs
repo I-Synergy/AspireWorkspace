@@ -11,7 +11,8 @@ namespace AspireWorkspace.Certificates;
 /// </summary>
 /// <remarks>
 /// Files in the store directory: <c>ca.pem</c>, <c>ca.key.pem</c>, <c>leaf.pem</c>, <c>leaf.key.pem</c>, <c>ca.crl</c>.
-/// The leaf carries a CRL distribution point that is a <c>file://</c> URI to <c>ca.crl</c>, so no listener or port is involved.
+/// The leaf carries a CRL distribution point <c>http://127.0.0.1:&lt;crlPort&gt;/ca.crl</c>; the gateway serves that file. Windows
+/// CryptoAPI refuses <c>file://</c> distribution points (ERROR_NOT_SUPPORTED, verified with certutil), hence the loopback HTTP URL.
 /// </remarks>
 public sealed class WorkspaceCertificateStore
 {
@@ -46,7 +47,8 @@ public sealed class WorkspaceCertificateStore
 
     /// <summary>Inspects the store without changing anything.</summary>
     /// <param name="domain">The workspace domain.</param>
-    public CertificateStatus Inspect(string domain)
+    /// <param name="crlPort">The loopback port that serves the CRL; the leaf must point at it.</param>
+    public CertificateStatus Inspect(string domain, int crlPort = WorkspaceSettings.DefaultCrlPort)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(domain);
         var caExists = File.Exists(CaCertificatePath) && File.Exists(CaKeyPath);
@@ -57,7 +59,7 @@ public sealed class WorkspaceCertificateStore
         try
         {
             var caMatches = ca is not null && string.Equals(ca.Subject, CaSubjectPrefix + domain, StringComparison.OrdinalIgnoreCase);
-            var leafMatches = leaf is not null && CoversDomain(leaf, domain);
+            var leafMatches = leaf is not null && CoversDomain(leaf, domain) && HasCrlUrl(leaf, CrlUrl(crlPort));
             return new CertificateStatus(
                 caExists && ca is not null,
                 leafExists && leaf is not null,
@@ -79,14 +81,15 @@ public sealed class WorkspaceCertificateStore
     /// or it was issued for another domain; otherwise only the leaf and CRL are renewed, which needs no new trust.
     /// </summary>
     /// <param name="domain">The workspace domain.</param>
+    /// <param name="crlPort">The loopback port that serves the CRL; baked into the leaf.</param>
     /// <param name="now">The current time (injectable for tests).</param>
-    public EnsureOutcomes Ensure(string domain, DateTimeOffset? now = null)
+    public EnsureOutcomes Ensure(string domain, int crlPort = WorkspaceSettings.DefaultCrlPort, DateTimeOffset? now = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(domain);
         var utcNow = now ?? DateTimeOffset.UtcNow;
         Directories.EnsureCreated(DirectoryPath);
         var outcome = EnsureOutcomes.None;
-        var status = Inspect(domain);
+        var status = Inspect(domain, crlPort);
 
         var caValid = status.CaExists && status.CaMatchesDomain && status.CaNotAfter > utcNow + RenewWindow;
         if (!caValid)
@@ -94,7 +97,7 @@ public sealed class WorkspaceCertificateStore
             CreateCa(domain, utcNow);
             outcome |= EnsureOutcomes.CaCreated | EnsureOutcomes.LeafIssued | EnsureOutcomes.CrlWritten;
             using var newCa = LoadCaWithKey();
-            IssueLeaf(newCa, domain, utcNow);
+            IssueLeaf(newCa, domain, crlPort, utcNow);
             WriteCrl(newCa, utcNow);
             return outcome;
         }
@@ -103,7 +106,7 @@ public sealed class WorkspaceCertificateStore
         var leafValid = status.LeafExists && status.LeafMatchesDomain && status.LeafNotAfter > utcNow + RenewWindow && LeafIssuedBy(ca);
         if (!leafValid)
         {
-            IssueLeaf(ca, domain, utcNow);
+            IssueLeaf(ca, domain, crlPort, utcNow);
             outcome |= EnsureOutcomes.LeafIssued;
         }
 
@@ -145,6 +148,13 @@ public sealed class WorkspaceCertificateStore
             return null;
         }
     }
+
+    /// <summary>The CRL distribution point URL baked into the leaf.</summary>
+    /// <param name="crlPort">The loopback port that serves the CRL.</param>
+    public static string CrlUrl(int crlPort) => $"http://127.0.0.1:{crlPort}/ca.crl";
+
+    private static bool HasCrlUrl(X509Certificate2 leaf, string url) =>
+        leaf.Extensions["2.5.29.31"] is { } extension && System.Text.Encoding.ASCII.GetString(extension.RawData).Contains(url, StringComparison.Ordinal);
 
     private static bool CoversDomain(X509Certificate2 leaf, string domain)
     {
@@ -209,7 +219,7 @@ public sealed class WorkspaceCertificateStore
         WritePrivate(CaKeyPath, key.ExportPkcs8PrivateKeyPem());
     }
 
-    private void IssueLeaf(X509Certificate2 ca, string domain, DateTimeOffset now)
+    private void IssueLeaf(X509Certificate2 ca, string domain, int crlPort, DateTimeOffset now)
     {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=*." + domain, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -222,7 +232,7 @@ public sealed class WorkspaceCertificateStore
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
         request.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(request.PublicKey, false));
         request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(ca, includeKeyIdentifier: true, includeIssuerAndSerial: false));
-        request.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension([new Uri(CrlPath).AbsoluteUri]));
+        request.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension([CrlUrl(crlPort)]));
         using var leaf = request.Create(ca, now.AddDays(-1), now.AddDays(365), RandomNumberGenerator.GetBytes(16));
         File.WriteAllText(LeafCertificatePath, leaf.ExportCertificatePem());
         WritePrivate(LeafKeyPath, key.ExportPkcs8PrivateKeyPem());

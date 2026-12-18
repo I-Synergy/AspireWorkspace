@@ -22,6 +22,12 @@ public sealed record WorkspaceSettings
     /// <summary>Environment variable that overrides <see cref="DirectoryPath"/>.</summary>
     public const string DirectoryVariable = "ASPIRE_WORKSPACE_DIR";
 
+    /// <summary>Environment variable that overrides <see cref="CrlPort"/>.</summary>
+    public const string CrlPortVariable = "ASPIRE_WORKSPACE_CRL_PORT";
+
+    /// <summary>Default CRL port.</summary>
+    public const int DefaultCrlPort = 18443;
+
     /// <summary>Default stable domain.</summary>
     public const string DefaultDomain = "dev.localhost";
 
@@ -33,6 +39,12 @@ public sealed record WorkspaceSettings
 
     /// <summary>The port the gateway listens on (loopback only).</summary>
     public required int GatewayPort { get; init; }
+
+    /// <summary>
+    /// The loopback HTTP port on which the gateway serves the (empty) CA revocation list. The URL is baked into the leaf
+    /// certificate so that Windows Schannel clients can complete revocation checks.
+    /// </summary>
+    public int CrlPort { get; init; } = DefaultCrlPort;
 
     /// <summary>The endpoint directory in which AppHosts publish their services.</summary>
     public required string DirectoryPath { get; init; }
@@ -66,7 +78,9 @@ public sealed record WorkspaceSettings
         var domain = NullIfBlank(getEnvironmentVariable(DomainVariable)) ?? NullIfBlank(file?.Domain) ?? DefaultDomain;
         var port = ParsePort(getEnvironmentVariable(PortVariable)) ?? (file?.Port is { } p && IsPort(p) ? p : (int?)null) ?? DefaultGatewayPort;
 
-        return provisional with { Domain = domain.Trim().TrimStart('.').ToLowerInvariant(), GatewayPort = port };
+        var crlPort = ParsePort(getEnvironmentVariable(CrlPortVariable)) ?? (file?.CrlPort is { } c && IsPort(c) ? c : (int?)null) ?? DefaultCrlPort;
+
+        return provisional with { Domain = domain.Trim().TrimStart('.').ToLowerInvariant(), GatewayPort = port, CrlPort = crlPort };
     }
 
     /// <summary>The per-user default data root: <c>%LOCALAPPDATA%\AspireWorkspace</c> on Windows, the XDG data home elsewhere.</summary>
