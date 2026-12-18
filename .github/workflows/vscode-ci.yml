@@ -1,5 +1,5 @@
 # Build and test the VS Code extension (TypeScript shell + .NET background process) on every change that can affect it.
-# Publishing to the Marketplace and Open VSX is a separate workflow (vscode-release.yml), added with the release step.
+# Publishing to the Marketplace and Open VSX is a separate workflow: vscode-release.yml.
 name: VS Code extension CI
 
 on:

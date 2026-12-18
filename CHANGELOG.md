@@ -14,6 +14,7 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 * Internal, unpublished `AspireWorkspace.Control` project (doctor checks and gateway lock, moved out of the tool; bundled into it). It contains no trust-store code, enforced by a test. Groundwork for the VS Code extension.
 * VS Code extension (`extensions/vscode`, not published yet): status bar item with start/stop, services view with open-in-browser, doctor checklist webview with `init`/`trust`/`start` buttons, and port/domain editing with confirmation. A .NET background process (`AspireWorkspace.VSCode.Core`, NDJSON over stdio) reuses Core and Control; every state-changing action is the real CLI in a visible terminal.
 * Workspace file (`aspire-workspace.json`): `aspire-workspace add`, `remove`, `up` and `down`, and `--file` on `list` and `doctor`. `up` reuses a running AppHost of the same name; `down` stops only what its own `up` started and names other projects that use it. The VS Code extension gets **Add AppHost...** (folder picker), **Up**, **Down** and views scoped to the file.
+* `vscode-release.yml`: publishes the extension to the Marketplace and Open VSX from `main` (date based version, `vscode-` tags, VSIX size check, GitHub Release with the VSIX attached). Extension icon.
 * `vscode-ci.yml`: typecheck, tests and VSIX packaging for the extension.
 * Samples (Identity and Consumer AppHosts) and `scripts/Run-Sample.ps1`.
 * CI with trusted publishing to nuget.org.

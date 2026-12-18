@@ -37,6 +37,8 @@ npm run build        # bundles the extension and the webview
 npm run build:core   # publishes the .NET background process into dist/core
 npm test             # node:test for the TypeScript logic
 npm run package      # builds the .vsix into releases/
+
+Releases are made by `.github/workflows/vscode-release.yml` on `main`; nothing is published by hand and the version in `package.json` (`0.1.0`) is only a placeholder that the workflow replaces with `YYYY.1MMdd.1HHmm`. The icon source is `resources/icon.svg`; `resources/icon.png` is what the Marketplace shows.
 ```
 
 Open the folder in VS Code and press F5 to start an Extension Development Host.

@@ -10,3 +10,4 @@ esbuild.js
 .vscodeignore
 *.vsix
 .vscode/**
+resources/icon.svg

@@ -4,12 +4,13 @@
   "description": "See and control your Aspire Workspace gateway: gateway status, live services behind stable https://<service>.dev.localhost names, and a doctor checklist.",
   "version": "0.1.0",
   "publisher": "I-Synergy",
-  "license": "MIT",
-  "type": "module",
+  "icon": "resources/icon.png",
   "galleryBanner": {
     "color": "#6366f1",
     "theme": "dark"
   },
+  "license": "MIT",
+  "type": "module",
   "homepage": "https://github.com/I-Synergy/AspireWorkspace#readme",
   "bugs": {
     "url": "https://github.com/I-Synergy/AspireWorkspace/issues"

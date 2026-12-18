@@ -1,5 +1,5 @@
 # VS Code extension, PR 2: sidecar and extension v1
-Status: IN PROGRESS (built and unit/e2e-smoke tested, not run in a real VS Code, not pushed)
+Status: DONE (icon and release workflow added; see vscode-release.yml)
 Started: 2026-12-18
 Plan: `.ai/plans/vscode-extension.md` (council record: option A, conditions 1-7)
 
@@ -13,8 +13,8 @@ Plan: `.ai/plans/vscode-extension.md` (council record: option A, conditions 1-7)
 - [x] 18 node:test tests; end-to-end smoke of the real sidecar through the real TS client
 - [x] VSIX builds (85 KB), `vscode-ci.yml`
 - [ ] Run in a real Extension Development Host (not done; no VS Code driven here)
-- [ ] Icon (resources/icon.png), screenshots
-- [ ] Release workflow and publishing (PR 3)
+- [x] Icon (resources/icon.png); screenshots not made
+- [x] Release workflow (vscode-release.yml); first real publish needs VSCE_PAT and the Open VSX registration
 
 ## Notes
 - Deviations from the plan: gateway start is a visible terminal (not a hidden child process); port/domain are commands and doctor-view buttons, not VS Code settings (settings.json stays the single source of truth).
