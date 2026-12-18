@@ -137,10 +137,14 @@ internal static class WorkspaceFileStore
                 throw new WorkspaceFileException($"{path}: the name '{appHost.Name}' is listed twice.");
             }
 
-            if (string.IsNullOrWhiteSpace(appHost.Path) || Path.IsPathRooted(appHost.Path))
+            if (string.IsNullOrWhiteSpace(appHost.Path) || IsAbsoluteOnAnySystem(appHost.Path))
             {
                 throw new WorkspaceFileException($"{path}: the path of '{appHost.Name}' must be a non-empty path relative to the file.");
             }
         }
     }
+
+    // The file is committed and read on Windows and Linux alike, so a Windows drive path or a leading slash is absolute everywhere.
+    private static bool IsAbsoluteOnAnySystem(string path) =>
+        Path.IsPathRooted(path) || path.StartsWith('/') || path.StartsWith('\\') || (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':');
 }
