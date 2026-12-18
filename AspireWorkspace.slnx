@@ -1,0 +1,24 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AspireWorkspace.Core/AspireWorkspace.Core.csproj" />
+    <Project Path="src/AspireWorkspace.Hosting/AspireWorkspace.Hosting.csproj" />
+    <Project Path="src/AspireWorkspace.Tool/AspireWorkspace.Tool.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AspireWorkspace.Core.Tests/AspireWorkspace.Core.Tests.csproj" />
+    <Project Path="tests/AspireWorkspace.Hosting.Tests/AspireWorkspace.Hosting.Tests.csproj" />
+    <Project Path="tests/AspireWorkspace.Tool.Tests/AspireWorkspace.Tool.Tests.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Identity.Api/Identity.Api.csproj" />
+    <Project Path="samples/Identity.AppHost/Identity.AppHost.csproj" />
+    <Project Path="samples/Consumer.Api/Consumer.Api.csproj" />
+    <Project Path="samples/Consumer.AppHost/Consumer.AppHost.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<AspireHostingSDKVersion>13.6.4</AspireHostingSDKVersion>
+		<AspireUseCliBundle>true</AspireUseCliBundle>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Aspire.Hosting.AppHost" />
+		<PackageReference Include="Aspire.Hosting.Dotnet" />
+		<ProjectReference Include="..\..\src\AspireWorkspace.Hosting\AspireWorkspace.Hosting.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<Using Include="Aspire.Hosting" />
+	</ItemGroup>
+</Project>
