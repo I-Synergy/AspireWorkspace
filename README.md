@@ -71,6 +71,8 @@ using var handler = AspireWorkspace.Http.WorkspaceHttp.CreateTrustingHandler(set
 
 `aspire-workspace doctor` explains anything that does not work.
 
+A step-by-step guide (install, trusting the CA, wiring AppHosts, settings, troubleshooting) is in [docs/usage.md](https://github.com/I-Synergy/AspireWorkspace/blob/main/docs/usage.md). Until the first release is on nuget.org, install the tool from a local `dotnet pack` as described there.
+
 ### Reference modes
 
 | Mode | Behaviour |
@@ -149,6 +151,12 @@ dotnet test tests/AspireWorkspace.Tool.Tests
 ```
 
 The SDK is pinned in `global.json`. Releases are published from `main` by `.github/workflows/ci.yml` through NuGet trusted publishing (no API key in the repository); versions are `yyyy.1MMdd.1HHmm`.
+
+## Documentation
+
+* [docs/usage.md](https://github.com/I-Synergy/AspireWorkspace/blob/main/docs/usage.md): how to install, set up and use everything, plus troubleshooting.
+* [docs/architecture.md](https://github.com/I-Synergy/AspireWorkspace/blob/main/docs/architecture.md): file format, routing rules, certificates, failure modes.
+* `AGENTS.md`, `.ai/` and `.claude/`: the AI development template; `.ai/session-context.md` is the hand-over between sessions.
 
 ## License
 
