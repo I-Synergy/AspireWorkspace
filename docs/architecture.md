@@ -48,11 +48,13 @@ One file per AppHost process and service: `endpoints/<name>/<appHostPid>.json`.
   "endpoints": [
     { "scheme": "http",  "url": "http://localhost:61026" },
     { "scheme": "https", "url": "https://localhost:61027" }
-  ]
+  ],
+  "references": ["billing"]
 }
 ```
 
 * `name` is a lower-case DNS label (`[a-z0-9-]`, 1-63). It is validated everywhere because it becomes a host name and a directory name; a file whose name does not match its folder or file name is ignored.
+* `references` (optional, absent in older files) lists the services this one declares it calls through `ReferenceWorkspace`. It only feeds the workspace map and is never used for routing. Readers keep at most 32 valid, distinct names and ignore the rest.
 * Writes go to `.<pid>.<guid>.tmp` and are moved over the target, so readers never see a partial file. Readers only look at `*.json` and retry briefly on sharing violations.
 * An entry is **live** when process `appHostPid` exists, has not exited and started within 5 s of `appHostStart` (pid reuse protection). Dead entries are ignored, never trusted, and may remain on disk after a crash.
 * Entries are removed on graceful shutdown (`IHostedService.StopAsync`) and on `ProcessExit`; the service folder is deleted when empty.
@@ -65,9 +67,10 @@ One file per AppHost process and service: `endpoints/<name>/<appHostPid>.json`.
 4. The original `Host` header is preserved (`RequestHeaderOriginalHost`), so a backend builds links and issuers from the stable name. The default `X-Forwarded-*` headers are sent as well.
 5. Backend certificates are not validated (development certificates), which is acceptable only because of rule 3.
 6. `GET /__workspace/health` answers `{ "status": "ok", "domain": ..., "services": [...] }` on every host.
-7. Any other host gets `404` with a plain-text body that lists the stable URLs of the known services.
-8. The configuration is rebuilt after a file event (150 ms debounce) and by a 2 s poll that notices dead AppHosts; a reload that changes nothing is silent. Changes are logged on one line each (`+ name -> url`, `- name`, `~ name -> url`).
-9. Listeners: `127.0.0.1:<port>` and `[::1]:<port>` with TLS, plus `127.0.0.1:<crlPort>` plain HTTP serving only `/ca.crl`. If the CRL port is taken the gateway warns and continues.
+7. `GET /__workspace/stats` answers per-service request counters of the last 60 s (`{ "schemaVersion": 1, "windowSeconds": 60, "services": { "<name>": { "requests", "errors", "perSecond", "errorRate" } } }`, errors are 5xx responses). It is answered only when the `Host` header is `127.0.0.1` or `[::1]` and is `404` on every service name and on any other host, so a web page cannot read it through a `*.dev.localhost` origin or DNS rebinding. Only names of known services are counted (at most 256).
+8. Any other host gets `404` with a plain-text body that lists the stable URLs of the known services.
+9. The configuration is rebuilt after a file event (150 ms debounce) and by a 2 s poll that notices dead AppHosts; a reload that changes nothing is silent. Changes are logged on one line each (`+ name -> url`, `- name`, `~ name -> url`).
+10. Listeners: `127.0.0.1:<port>` and `[::1]:<port>` with TLS, plus `127.0.0.1:<crlPort>` plain HTTP serving only `/ca.crl`. If the CRL port is taken the gateway warns and continues.
 
 ## Certificates
 

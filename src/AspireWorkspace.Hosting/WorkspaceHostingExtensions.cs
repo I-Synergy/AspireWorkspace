@@ -41,7 +41,7 @@ public static class WorkspaceHostingExtensions
             var endpoints = WorkspaceEntryFactory.AllocatedEndpoints(builder.Resource);
             try
             {
-                writer.Write(WorkspaceEntryFactory.Create(name, pid, start, endpoints));
+                writer.Write(WorkspaceEntryFactory.Create(name, pid, start, endpoints, DeclaredReferences.Get(builder.Resource)));
                 WorkspaceRegistry.Track(directory, name, pid);
                 logger.LogInformation("Published '{Name}' to the workspace: {Endpoints} (stable URL {StableUrl})", name, string.Join(", ", endpoints.Select(e => e.Url)), settings.StableUrl(name));
                 WarnWhenGatewayIsDown(logger, settings);
@@ -80,6 +80,7 @@ public static class WorkspaceHostingExtensions
         ServiceName.EnsureValid(name);
         var variable = envVar ?? WorkspaceEntryFactory.DefaultEnvironmentVariable(name);
         var wait = timeout ?? DefaultDirectTimeout;
+        DeclaredReferences.Add(builder.Resource, name);
 
         return builder.WithEnvironment(async context =>
         {

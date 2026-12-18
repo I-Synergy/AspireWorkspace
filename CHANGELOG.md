@@ -16,6 +16,7 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 * Workspace file (`aspire-workspace.json`): `aspire-workspace add`, `remove`, `up` and `down`, and `--file` on `list` and `doctor`. `up` reuses a running AppHost of the same name; `down` stops only what its own `up` started and names other projects that use it. The VS Code extension gets **Add AppHost...** (folder picker), **Up**, **Down** and views scoped to the file.
 * `vscode-release.yml`: publishes the extension to the Marketplace and Open VSX from `main` (date based version, `vscode-` tags, VSIX size check, GitHub Release with the VSIX attached). Extension icon.
 * `vscode-ci.yml`: typecheck, tests and VSIX packaging for the extension.
+* Groundwork for the workspace map: entries carry an optional `references` list (filled by `ReferenceWorkspace`, informational only), and the gateway counts requests and 5xx responses per service and serves them at `/__workspace/stats` (loopback address only, never on a service name).
 * Samples (Identity and Consumer AppHosts) and `scripts/Run-Sample.ps1`.
 * CI with trusted publishing to nuget.org.
 

@@ -95,7 +95,7 @@ public sealed class EndpointDirectoryReader
                 var parsed = JsonSerializer.Deserialize<ServiceEntry>(File.ReadAllText(path), EntryJson.Options);
                 if (parsed is { Endpoints: not null } && ServiceName.IsValid(parsed.Name))
                 {
-                    entry = parsed;
+                    entry = parsed with { References = ServiceEntry.NormalizeReferences(parsed.References) };
                     return true;
                 }
 
