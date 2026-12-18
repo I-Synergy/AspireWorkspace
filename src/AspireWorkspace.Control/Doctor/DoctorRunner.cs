@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography.X509Certificates;
 using AspireWorkspace.Certificates;
 using AspireWorkspace.Endpoints;
 using AspireWorkspace.Http;
@@ -169,20 +168,12 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
         }
     }
 
-    private static DoctorCheck CheckSystemTrust(WorkspaceCertificateStore store)
+    private static DoctorCheck CheckSystemTrust(WorkspaceCertificateStore store) => SystemTrust.IsTrusted(store) switch
     {
-        if (!File.Exists(store.LeafCertificatePath) || !File.Exists(store.CaCertificatePath))
-        {
-            return new DoctorCheck("system-trust", "System trust", DoctorStatus.Warning, "no certificates to check", "init");
-        }
-
-        using var leaf = X509CertificateLoader.LoadCertificateFromFile(store.LeafCertificatePath);
-        using var chain = new X509Chain();
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-        return chain.Build(leaf)
-            ? new DoctorCheck("system-trust", "System trust", DoctorStatus.Ok, ".NET trusts the CA through the system store (browsers, curl and HttpClient work out of the box)")
-            : new DoctorCheck("system-trust", "System trust", DoctorStatus.Warning, "the system store does not trust the CA. .NET clients can use WorkspaceHttp.CreateTrustingHandler; browsers/curl need 'aspire-workspace trust' or manual import.", "trust");
-    }
+        null => new DoctorCheck("system-trust", "System trust", DoctorStatus.Warning, "no certificates to check", "init"),
+        true => new DoctorCheck("system-trust", "System trust", DoctorStatus.Ok, ".NET trusts the CA through the system store (browsers, curl and HttpClient work out of the box)"),
+        false => new DoctorCheck("system-trust", "System trust", DoctorStatus.Warning, "the system store does not trust the CA. .NET clients can use WorkspaceHttp.CreateTrustingHandler; browsers/curl need 'aspire-workspace trust' or manual import.", "trust"),
+    };
 
     private async Task<IEnumerable<DoctorCheck>> CheckEntriesAsync(CancellationToken cancellationToken)
     {

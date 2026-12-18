@@ -20,6 +20,7 @@ internal static class WorkspaceCli
         root.Subcommands.Add(StartCommand.Create(context));
         root.Subcommands.Add(StopCommand.Create(context));
         root.Subcommands.Add(ListCommand.Create(context));
+        root.Subcommands.Add(StatusCommand.Create(context));
         root.Subcommands.Add(DoctorCommand.Create(context));
         root.Subcommands.Add(TrustCommand.CreateTrust(context));
         root.Subcommands.Add(TrustCommand.CreateUntrust(context));

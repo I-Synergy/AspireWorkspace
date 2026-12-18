@@ -22,7 +22,7 @@ Fixed ports collide as soon as two AppHosts run at once, and a service that move
 
 | Package | What it is |
 | --- | --- |
-| `AspireWorkspace.Tool` | The `aspire-workspace` dotnet tool: gateway and commands (`init`, `start`, `stop`, `list`, `doctor`, `trust`, `untrust`). |
+| `AspireWorkspace.Tool` | The `aspire-workspace` dotnet tool: gateway and commands (`init`, `start`, `stop`, `list`, `status`, `doctor`, `trust`, `untrust`). |
 | `AspireWorkspace.Hosting` | AppHost extensions: `PublishToWorkspace`, `ReferenceWorkspace`, `WithWorkspaceEnvironment`. |
 | `AspireWorkspace.Core` | The shared contract: directory reader/writer, settings, stable URLs, certificates, and an `HttpMessageHandler` that trusts the workspace CA. |
 
@@ -88,6 +88,7 @@ A step-by-step guide (install, trusting the CA, wiring AppHosts, settings, troub
 | `aspire-workspace start` | Run the gateway in the foreground, bound to `127.0.0.1` and `::1`. A second `start` exits with a clear message. |
 | `aspire-workspace stop` | Stop the running gateway. |
 | `aspire-workspace list [--json]` | Live services: name, direct URLs, stable URL, AppHost pid, whether the entry is the active one or a fallback. |
+| `aspire-workspace status [--json]` | Read-only snapshot: gateway running (pid, port), domain, ports, endpoint directory, CA expiry and whether the system trusts it. `--json` writes `{ schemaVersion, domain, port, crlPort, directory, gateway: { running, pid, port, startUtc }, ca: { exists, notAfter, trusted } }` (`trusted` is `null` when there is no certificate). |
 | `aspire-workspace doctor [--json]` | Certificates and expiry, port, directory permissions, name resolution, gateway health, CRL endpoint, system trust, reachability of every live service. Exit code 1 on blocking problems. `--json` writes `{ schemaVersion, ok, checks: [{ id, name, status, detail, fix }] }` (`status`: `ok`/`warning`/`failed`; `fix`: the command that addresses it - `init`, `trust`, `start` - or `null`; ids are stable). |
 | `aspire-workspace trust [--yes]` / `untrust [--yes]` | Explicitly add or remove the CA in `Cert:\CurrentUser\Root` (Windows). Prints what it will do and asks first. Other platforms print instructions. |
 

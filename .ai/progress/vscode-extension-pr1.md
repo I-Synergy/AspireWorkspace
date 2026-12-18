@@ -11,7 +11,7 @@ Plan: `.ai/plans/vscode-extension.md` (council decision: option A)
 - [x] Golden JSON test, runner id test, trust-boundary test (Control.Tests); CLI tests (Tool.Tests)
 - [x] `ci.yml` verify step skips non-packable projects
 - [x] README and CHANGELOG
-- [ ] `status --json` (planned for PR 1 in the plan; owner narrowed this step to Control + doctor, so deferred)
+- [x] `status [--json]` (read-only; golden test, CLI tests)
 
 ## Notes
 - Tests: Control 5, Tool 34, Core 35, Hosting 10, all passed. Tool package bundles `AspireWorkspace.Control.dll`.
