@@ -12,11 +12,20 @@ internal static class ListCommand
     {
         var json = new Option<bool>("--json") { Description = "Write machine-readable JSON." };
         var command = new Command("list", "List the live services published by AppHosts.");
+        var file = WorkspaceFileOption.Create();
         command.Options.Add(json);
+        command.Options.Add(file);
         command.SetAction(parse =>
         {
             var settings = context.LoadSettings();
-            var rows = ServiceList.Read(settings).ToList();
+            var scope = WorkspaceFileOption.ReadScope(context, parse.GetValue(file));
+            if (scope.Error is not null)
+            {
+                context.Error.WriteLine(scope.Error);
+                return 1;
+            }
+
+            var rows = ServiceList.Read(settings, scope.Names).ToList();
 
             if (parse.GetValue(json))
             {

@@ -8,7 +8,10 @@ using AspireWorkspace.Control.Gateway;
 namespace AspireWorkspace.Control.Doctor;
 
 /// <summary>Runs the environment checks of <c>aspire-workspace doctor</c>.</summary>
-internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset now)
+/// <param name="settings">The workspace settings.</param>
+/// <param name="now">The current time.</param>
+/// <param name="scope">When given (the AppHosts of a workspace file), only these services are checked and a listed one that is not running is reported; other live services are ignored.</param>
+internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset now, IReadOnlySet<string>? scope = null)
 {
     private static readonly TimeSpan ExpiryWarning = TimeSpan.FromDays(30);
 
@@ -193,8 +196,17 @@ internal sealed class DoctorRunner(WorkspaceSettings settings, DateTimeOffset no
     private async Task<IEnumerable<DoctorCheck>> CheckEntriesAsync(CancellationToken cancellationToken)
     {
         var results = new List<DoctorCheck>();
-        var byName = new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName();
-        if (byName.Count == 0)
+        var live = new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName();
+        var byName = live.Where(p => scope is null || scope.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value);
+        if (scope is not null)
+        {
+            foreach (var missing in scope.Where(n => !live.ContainsKey(n)).Order(StringComparer.Ordinal))
+            {
+                results.Add(new DoctorCheck($"service:{missing}", $"Service {missing}", DoctorStatus.Warning, "listed in the workspace file but not running. Run 'aspire-workspace up'.", "up"));
+            }
+        }
+
+        if (byName.Count == 0 && results.Count == 0)
         {
             results.Add(new DoctorCheck("services", "Services", DoctorStatus.Ok, "no live services published"));
             return results;

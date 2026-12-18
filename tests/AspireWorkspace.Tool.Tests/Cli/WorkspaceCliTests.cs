@@ -40,7 +40,7 @@ public sealed class WorkspaceCliTests
     {
         using var h = new Harness();
         var names = WorkspaceCli.Create(h.Context).Subcommands.Select(c => c.Name).Order().ToArray();
-        CollectionAssert.AreEqual(new[] { "doctor", "init", "list", "start", "status", "stop", "trust", "untrust" }, names);
+        CollectionAssert.AreEqual(new[] { "add", "doctor", "down", "init", "list", "remove", "start", "status", "stop", "trust", "untrust", "up" }, names);
     }
 
     [TestMethod]

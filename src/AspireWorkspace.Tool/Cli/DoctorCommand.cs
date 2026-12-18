@@ -9,10 +9,19 @@ internal static class DoctorCommand
     {
         var json = new Option<bool>("--json") { Description = "Write machine-readable JSON (schemaVersion, ok, checks[id, name, status, detail, fix]). The exit code is unchanged." };
         var command = new Command("doctor", "Check certificates, port, directory, name resolution, trust and every live service.");
+        var file = WorkspaceFileOption.Create();
         command.Options.Add(json);
+        command.Options.Add(file);
         command.SetAction(async (parse, cancellationToken) =>
         {
-            var checks = await new DoctorRunner(context.LoadSettings(), context.Now()).RunAsync(cancellationToken);
+            var scope = WorkspaceFileOption.ReadScope(context, parse.GetValue(file));
+            if (scope.Error is not null)
+            {
+                context.Error.WriteLine(scope.Error);
+                return 1;
+            }
+
+            var checks = await new DoctorRunner(context.LoadSettings(), context.Now(), scope.Names).RunAsync(cancellationToken);
             var failed = checks.Count(c => c.Status == DoctorStatus.Failed);
 
             if (parse.GetValue(json))
