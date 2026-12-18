@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="I-Synergy.Framework.CQRS" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AspireWorkspace.Entities\AspireWorkspace.Entities.csproj" />
+    <ProjectReference Include="..\AspireWorkspace.Models\AspireWorkspace.Models.csproj" />
+    <ProjectReference Include="..\AspireWorkspace.Data.{Provider}\AspireWorkspace.Data.{Provider}.csproj" />
+  </ItemGroup>
+</Project>

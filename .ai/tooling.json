@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "source": "template",
+  "files": [
+    {
+      "path": ".ai/catalog/categories.json",
+      "sha256": "1fb001321ece52dabd153057b2bca92672a1142f7c27a2933a3bffe1c9c21e53",
+      "origin": "bundled"
+    },
+    {
+      "path": ".ai/catalog/presets.json",
+      "sha256": "e8d4528803111daa1bec5f1b99e61e7b537ec1bc0f69bbeca8b7ee7051470abb",
+      "origin": "bundled"
+    },
+    {
+      "path": ".ai/catalog/schemas/ai.schema.json",
+      "sha256": "971f0b04932ac93f612ff405490465f33414002f1164ea9ad97eafa9c8a72ad0",
+      "origin": "bundled"
+    },
+    {
+      "path": ".ai/catalog/schemas/index.schema.json",
+      "sha256": "550fd527011cf2b1a06b82a7f67d86f3d17faa05122264c78e44a381b14c84a5",
+      "origin": "bundled"
+    },
+    {
+      "path": ".ai/catalog/schemas/lock.schema.json",
+      "sha256": "316b2f798058d693e87200932add5af49778d3f9aec3085915881718b142b218",
+      "origin": "bundled"
+    },
+    {
+      "path": ".ai/reference/copilot-runtime.md",
+      "sha256": "a7da48676a74b54cafe50d9aa5b27206f7f365838cb09fd9d3478e3cb9226ec7",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/hygiene-lint.py",
+      "sha256": "3c546f8d3aa7027f3152153767eed4ee799a2c5483ae58acd3eda27cce95c50b",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/jsonc_merge.py",
+      "sha256": "90cd13232c33413c0f151a10d713f5c86679b7e447ae7381645b15ccf1e3fe5c",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/migrate-to-ai.py",
+      "sha256": "0d85f5ffb38c4bcc88056cd2869fe9f257d22c641bfc6e397e7bb932efe7b5ee",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/scaffold-solution.py",
+      "sha256": "c100c94550e44a650cd3e9573c638b49d70b760b0f8984c9335712edfeb0636b",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/sync-agents.py",
+      "sha256": "850c404b055d6c65caa38dacf00fc592f6e4ef6049af62c3edd16f8a7b86c01b",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/sync-instructions.py",
+      "sha256": "c4cf6a9642006a5fa07c98dd8786e1183dc58077ffb40ace25f016a4531cf7fe",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/sync-platforms.py",
+      "sha256": "655f69a022a9c4e587aa39f77cd85651d8875bfde2e80360f0fc903a5cfab30a",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/sync-skills.py",
+      "sha256": "14261cbf1f20e8ba9c555c6a475c25103504f172b84bcbb1fbae8b4c8cc4b47c",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/scripts/upgrade-template.py",
+      "sha256": "ffbb435682dd472c7df37b9fbfd125484cd6a5276e08718df57ada9b4328cc96",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/.gitkeep",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/QUICK-REFERENCE.md",
+      "sha256": "6e7e739e0e2ca385c6eced43d71801a90dcba3afbe0d39800b2621ffc0935ddd",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/README.md",
+      "sha256": "a439a3ef9e7ce2b4114fda2d236a2ed37b672c8d5a2743442e48c34baf5b9050",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/TESTING-GUIDE.md",
+      "sha256": "ce40cfc5029ed3ef11ecfad5f8e8e9e06985474c0f22ca04c5ab812a1590de2f",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/conftest.py",
+      "sha256": "07a71f4d5dd7666e4d60fc68df451d54a64ea55a348c64b6c789028d12d4c21c",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/run-all-tests.sh",
+      "sha256": "38d11bc2a0f43af074203ea37fd5c62f6879aea50e8ea9de420dff2ed537512e",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/score-harness.py",
+      "sha256": "63e2d874c4c7243a9d19d7b261c7a8272cb7402f94c1e1fb640ca44f8893a876",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/smoke-test.py",
+      "sha256": "e90052cb00675feab21cb049de81aadf64ef0a800801b4a86faaa87a6cc4d679",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/test_hooks.py",
+      "sha256": "4ba3b4253395ccad824f53b9ddfa710a11f851894075ac52b93ddb3fc22901fd",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/test_jsonc_merge.py",
+      "sha256": "f4bb6810e58f9b63aa6710f5b7ac40168b36acac139e4852e87d5f0573ac50d6",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/test_score_harness.py",
+      "sha256": "303bfac9baa01b3b9e670f99a0695154b5ad6e1b6e43137aa24a5f0c653b5bdf",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/test_suite.py",
+      "sha256": "0bf3ca081c2fc101d272d5a4eb25b256711a30f35287c491a24fdf76b32182dd",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/test_sync_platforms.py",
+      "sha256": "c5eb5cf3cabf3118b873e84a6bdbb31fb6fd0ce171cd8b708f0d99221ccf89ea",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-adapters.py",
+      "sha256": "51f479e5206b6a76f498054c85306d44f200a99b2a35d865c386a03b8c122f4d",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-agents-md.py",
+      "sha256": "0dcd68931eb16749a5e2306c6a9d0c5547e7e2e07a9a61cdeaeb9a81f2fd5ac7",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-content.py",
+      "sha256": "6fa24c459eb45683df4de0b50f53dd29adc7f62bb6e9e6aee6bc53505dc2ca63",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-copilot.py",
+      "sha256": "b4fcbf415c680f5cad38a70f0625051440a7063b33e63dfd50ebaa90e6f15ba4",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-prose.py",
+      "sha256": "c6c0bb28a144a845d70d06d1d3b3fb0bacbf8f060311c978773e66472e7e532a",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-references.sh",
+      "sha256": "fb03bea26f0b8a289f64e16853751ad921b685718234b53471510a77278f1361",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-release.py",
+      "sha256": "df52e95ff8f1f8c68df5031dc3429da1984b5fe0244d5b1be6d3396f17e5ee81",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-scaffold.py",
+      "sha256": "a78d712f805544808d690238eb9d8e0728110eb8af3ce847abffb2c932acba47",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-settings.py",
+      "sha256": "10d0a7669d3dffb733cb593c26e7fe4010e1bf07248d233ac5ef040b483171ec",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-skills.py",
+      "sha256": "88f8782cd6c276fe00c511a89cbe1fca10a756572e26c33577ca0ae01ca79b52",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-standards.py",
+      "sha256": "487e9105fe280ca1c73e30c1f0ebca7406b776ff84a3bccf89091fdbbb98b852",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-structure.sh",
+      "sha256": "3f1be77c6bfebe1a277e8244c88219ccdc77acd445ab80844aed46d408d09b44",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-tokens.sh",
+      "sha256": "0df7475207e89acadf79365351bb6ca8c7453065cef36fe7cc440aaa9a2b67bd",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-traceability.py",
+      "sha256": "9c381dc821c2d69053494480d848da4e45bbd62494b7d550465ce5ad7e38f009",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-triggers.py",
+      "sha256": "589c67b2a90f22f408954193381c59ed65dcb3bd5672aaead522e32c673d82ec",
+      "origin": "template"
+    },
+    {
+      "path": ".ai/tests/validate-upgrade-script.py",
+      "sha256": "2d1f1aa467464ee476ebcdad92be49127105f1bc0fe5ab222eabc6af16481cbe",
+      "origin": "template"
+    }
+  ],
+  "ref": "main"
+}

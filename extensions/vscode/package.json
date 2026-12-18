@@ -1,0 +1,250 @@
+{
+  "name": "aspireworkspace",
+  "displayName": "Aspire Workspace",
+  "description": "See and control your Aspire Workspace gateway: gateway status, live services behind stable https://<service>.dev.localhost names, and a doctor checklist.",
+  "version": "0.1.0",
+  "publisher": "I-Synergy",
+  "icon": "resources/icon.png",
+  "galleryBanner": {
+    "color": "#6366f1",
+    "theme": "dark"
+  },
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://github.com/I-Synergy/AspireWorkspace#readme",
+  "bugs": {
+    "url": "https://github.com/I-Synergy/AspireWorkspace/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/I-Synergy/AspireWorkspace.git",
+    "directory": "extensions/vscode"
+  },
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "keywords": [
+    "aspire",
+    "dotnet",
+    "gateway",
+    "yarp",
+    "localhost",
+    "development"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "aspireWorkspace",
+          "title": "Aspire Workspace",
+          "icon": "resources/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "aspireWorkspace": [
+        {
+          "id": "aspireWorkspace.services",
+          "name": "Services"
+        },
+        {
+          "id": "aspireWorkspace.doctor",
+          "name": "Doctor",
+          "type": "webview"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "aspireWorkspace.services",
+        "contents": "The workspace tool or the .NET runtime was not found.\n[Install the aspire-workspace tool](command:aspireWorkspace.installTool)\n[Show output](command:aspireWorkspace.showOutput)",
+        "when": "aspireWorkspace.unavailable"
+      },
+      {
+        "view": "aspireWorkspace.services",
+        "contents": "No live services. Start an AppHost that calls PublishToWorkspace(\"<name>\"), or list the AppHosts of this project in a workspace file.\n[Add AppHost...](command:aspireWorkspace.addAppHost)",
+        "when": "!aspireWorkspace.unavailable && aspireWorkspace.noServices"
+      }
+    ],
+    "commands": [
+      {
+        "command": "aspireWorkspace.refresh",
+        "title": "Aspire Workspace: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "aspireWorkspace.toggleGateway",
+        "title": "Aspire Workspace: Start or Stop Gateway"
+      },
+      {
+        "command": "aspireWorkspace.startGateway",
+        "title": "Aspire Workspace: Start Gateway",
+        "icon": "$(play)"
+      },
+      {
+        "command": "aspireWorkspace.stopGateway",
+        "title": "Aspire Workspace: Stop Gateway",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "aspireWorkspace.runInit",
+        "title": "Aspire Workspace: Run init (create certificates)"
+      },
+      {
+        "command": "aspireWorkspace.runTrust",
+        "title": "Aspire Workspace: Run trust (asks before changing the trust store)"
+      },
+      {
+        "command": "aspireWorkspace.changePort",
+        "title": "Aspire Workspace: Change Gateway Port..."
+      },
+      {
+        "command": "aspireWorkspace.changeDomain",
+        "title": "Aspire Workspace: Change Domain..."
+      },
+      {
+        "command": "aspireWorkspace.installTool",
+        "title": "Aspire Workspace: Install the aspire-workspace Tool..."
+      },
+      {
+        "command": "aspireWorkspace.showOutput",
+        "title": "Aspire Workspace: Show Output"
+      },
+      {
+        "command": "aspireWorkspace.openUrl",
+        "title": "Open in Browser",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "aspireWorkspace.copyUrl",
+        "title": "Copy URL",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "aspireWorkspace.addAppHost",
+        "title": "Aspire Workspace: Add AppHost...",
+        "icon": "$(add)"
+      },
+      {
+        "command": "aspireWorkspace.removeAppHost",
+        "title": "Aspire Workspace: Remove AppHost from Workspace File..."
+      },
+      {
+        "command": "aspireWorkspace.up",
+        "title": "Aspire Workspace: Up (start the listed AppHosts)",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "aspireWorkspace.down",
+        "title": "Aspire Workspace: Down (stop what up started)",
+        "icon": "$(stop-circle)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "aspireWorkspace.startGateway",
+          "when": "view == aspireWorkspace.services && !aspireWorkspace.gatewayRunning",
+          "group": "navigation@1"
+        },
+        {
+          "command": "aspireWorkspace.stopGateway",
+          "when": "view == aspireWorkspace.services && aspireWorkspace.gatewayRunning",
+          "group": "navigation@1"
+        },
+        {
+          "command": "aspireWorkspace.refresh",
+          "when": "view == aspireWorkspace.services",
+          "group": "navigation@2"
+        },
+        {
+          "command": "aspireWorkspace.addAppHost",
+          "when": "view == aspireWorkspace.services",
+          "group": "navigation@3"
+        },
+        {
+          "command": "aspireWorkspace.up",
+          "when": "view == aspireWorkspace.services && aspireWorkspace.hasWorkspaceFile",
+          "group": "navigation@4"
+        },
+        {
+          "command": "aspireWorkspace.down",
+          "when": "view == aspireWorkspace.services && aspireWorkspace.hasWorkspaceFile",
+          "group": "navigation@5"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "aspireWorkspace.openUrl",
+          "when": "view == aspireWorkspace.services && viewItem == url",
+          "group": "inline"
+        },
+        {
+          "command": "aspireWorkspace.copyUrl",
+          "when": "view == aspireWorkspace.services && viewItem == url",
+          "group": "inline"
+        },
+        {
+          "command": "aspireWorkspace.removeAppHost",
+          "when": "view == aspireWorkspace.services && viewItem == listedAppHost"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "aspireWorkspace.openUrl",
+          "when": "false"
+        },
+        {
+          "command": "aspireWorkspace.copyUrl",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Aspire Workspace",
+      "properties": {
+        "aspireWorkspace.toolPath": {
+          "type": "string",
+          "default": "aspire-workspace",
+          "markdownDescription": "The `aspire-workspace` executable. The default finds it on the PATH (`dotnet tool install --global AspireWorkspace.Tool`). `init`, `trust`, `start` and `stop` always run this real tool; the extension never changes a trust store itself.",
+          "scope": "machine"
+        },
+        "aspireWorkspace.dotnetPath": {
+          "type": "string",
+          "default": "dotnet",
+          "markdownDescription": "The `dotnet` executable that runs the extension's background process (.NET 10 or newer).",
+          "scope": "machine"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "build:core": "dotnet publish ../../src/AspireWorkspace.VSCode.Core/AspireWorkspace.VSCode.Core.csproj -c Release -o dist/core -nodeReuse:false -p:UseSharedCompilation=false",
+    "vscode:prepublish": "npm run build && npm run build:core",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test tests/",
+    "package": "vsce package --no-dependencies --out releases/",
+    "package:ci": "vsce package --no-dependencies --out aspireworkspace.vsix",
+    "prepackage": "node -e \"require('node:fs').mkdirSync('releases',{recursive:true})\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "^1.110.0",
+    "@vscode/vsce": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.0"
+  }
+}

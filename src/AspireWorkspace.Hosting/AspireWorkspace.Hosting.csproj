@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<PackageId>AspireWorkspace.Hosting</PackageId>
+		<Description>Aspire AppHost extensions that publish a resource's dynamic endpoints to the AspireWorkspace endpoint directory and reference other AppHosts' services by stable name.</Description>
+		<PackageTags>aspire;dotnet-aspire;apphost;gateway;localhost;development</PackageTags>
+		<RootNamespace>Aspire.Hosting</RootNamespace>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Aspire.Hosting.AppHost" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\AspireWorkspace.Core\AspireWorkspace.Core.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="AspireWorkspace.Hosting.Tests" />
+	</ItemGroup>
+</Project>

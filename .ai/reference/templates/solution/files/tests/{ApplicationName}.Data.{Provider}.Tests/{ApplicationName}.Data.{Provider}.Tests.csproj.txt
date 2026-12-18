@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<EnableMSTestRunner>true</EnableMSTestRunner>
+		<OutputType>Exe</OutputType>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MSTest.TestAdapter" />
+		<PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+{{#if postgres}}
+		<!-- Starts a real PostgreSQL server in a container for the tests that the in-memory provider cannot
+		     answer (column types, the schema, constraints). -->
+		<PackageReference Include="Testcontainers.PostgreSql" />
+{{/if}}
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\AspireWorkspace.Common\AspireWorkspace.Common.csproj" />
+		<ProjectReference Include="..\..\src\AspireWorkspace.Entities\AspireWorkspace.Entities.csproj" />
+		<ProjectReference Include="..\..\src\AspireWorkspace.Data.{Provider}\AspireWorkspace.Data.{Provider}.csproj" />
+	</ItemGroup>
+</Project>

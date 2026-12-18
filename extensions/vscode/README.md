@@ -1,0 +1,44 @@
+# Aspire Workspace for Visual Studio Code
+
+See and control your [AspireWorkspace](https://github.com/I-Synergy/AspireWorkspace) setup from the side bar: the gateway that serves every Aspire AppHost's services at stable `https://<service>.dev.localhost` names.
+
+## What it does
+
+* **Status bar**: gateway running (with its port), stopped, or unknown. Click to start or stop it.
+* **Services** (activity bar): every live service with its stable URL, direct https/http URLs and AppHost pid; open in the browser or copy. A second AppHost publishing the same name shows up as a fallback.
+* **Workspace file**: **Add AppHost...** opens a folder picker, finds the AppHost project and lists it in `aspire-workspace.json` (created after a confirmation). **Up** and **Down** run `aspire-workspace up`/`down` in a terminal (the first `up` per file asks first, because it runs `dotnet run` on the listed projects). The services view and the doctor then consider only the listed AppHosts; listed ones that are not running show dimmed.
+* **Doctor**: the `aspire-workspace doctor` checks as a checklist, with a button per problem (`Run init`, `Run trust`, `Start gateway`) and the gateway port and domain with a **Change...** button.
+
+## What it never does silently
+
+* It never adds a certificate to a trust store, edits the hosts file or changes a firewall. `init`, `trust` and `start` run the real `aspire-workspace` command in a **visible terminal**; the tool's own prompt (certificate subject, thumbprint, scope, y/N) is what you answer. The extension never passes `--yes`.
+* Changing the port or domain edits `settings.json`, which every AppHost and the gateway share, only after a confirmation that says so (and warns when an environment variable overrides it). Port and domain are deliberately not VS Code settings: `settings.json` is the single source of truth.
+* Names and URLs come from a per-user directory any local process can write, so the extension treats them as untrusted: it only opens http(s) URLs on this machine, and the webview renders them as plain text.
+
+## Requirements
+
+* The `aspire-workspace` tool: `dotnet tool install --global AspireWorkspace.Tool` (the extension offers to run this after you confirm).
+* The .NET runtime (10 or newer) for the extension's background process.
+* Windows is the tested platform; Linux and macOS are not verified yet.
+
+## Settings
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `aspireWorkspace.toolPath` | `aspire-workspace` | The tool executable. |
+| `aspireWorkspace.dotnetPath` | `dotnet` | The `dotnet` used for the background process. |
+
+## Development
+
+```powershell
+cd extensions/vscode
+npm install --ignore-scripts
+npm run build        # bundles the extension and the webview
+npm run build:core   # publishes the .NET background process into dist/core
+npm test             # node:test for the TypeScript logic
+npm run package      # builds the .vsix into releases/
+
+Releases are made by `.github/workflows/vscode-release.yml` on `main`; nothing is published by hand and the version in `package.json` (`0.1.0`) is only a placeholder that the workflow replaces with `YYYY.1MMdd.1HHmm`. The icon source is `resources/icon.svg`; `resources/icon.png` is what the Marketplace shows.
+```
+
+Open the folder in VS Code and press F5 to start an Extension Development Host.

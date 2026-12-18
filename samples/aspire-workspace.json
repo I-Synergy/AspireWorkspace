@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "appHosts": [
+    { "name": "consumer", "path": "Consumer.AppHost" },
+    { "name": "identity", "path": "Identity.AppHost", "shared": true }
+  ]
+}

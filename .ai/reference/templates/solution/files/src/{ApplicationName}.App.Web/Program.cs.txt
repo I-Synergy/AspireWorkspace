@@ -1,0 +1,86 @@
+using System.Reflection;
+using ISynergy.Framework.AspNetCore.Extensions;
+using ISynergy.Framework.Core.Services;
+using ISynergy.Framework.OpenTelemetry.ApplicationInsights.Extensions;
+using ISynergy.Framework.OpenTelemetry.Extensions;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Trace;
+using AspireWorkspace.Extensions;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ===== TELEMETRY =====
+var mainAssembly = Assembly.GetAssembly(typeof(Program)) ?? throw new InvalidOperationException("Unable to load main assembly");
+var infoService = new InfoService();
+infoService.LoadAssembly(mainAssembly);
+
+var telemetryBuilder = builder.Logging.AddTelemetry(
+    builder,
+    infoService,
+    tracerProviderBuilderAction: tracing =>
+    {
+        tracing.AddAspNetCoreInstrumentation(options => options.RecordException = true);
+    },
+    meterProviderBuilderAction: metrics =>
+    {
+        metrics.AddAspNetCoreInstrumentation();
+
+        // ASP.NET Core and Kestrel meters
+        metrics.AddMeter("Microsoft.AspNetCore.Hosting");
+        metrics.AddMeter("Microsoft.AspNetCore.Server.Kestrel");
+    },
+    loggerProviderBuilderAction: _ => { });
+
+if (builder.Environment.IsDevelopment())
+    telemetryBuilder.AddOtlpExporter();
+else
+    telemetryBuilder.AddApplicationInsightsExporter();
+
+// ===== AUTHENTICATION AND AUTHORIZATION =====
+// No authentication scheme is registered. The deployment sets the default authorization policy; the startup guard
+// below refuses to start outside Development without one (or without Security:AllowAnonymous=true).
+builder.Services.AddAuthentication();
+builder.Services.AddAuthorization();
+
+// ===== UI =====
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+
+// ===== API =====
+// Registers the API client and AspireWorkspace.App.Shared's IAspireWorkspaceApiService from the HttpClientSettings section.
+builder.AddAspireWorkspaceApiServices();
+
+// ===== HEALTH CHECKS =====
+builder.Services.AddWebHealthChecks();
+
+var app = builder.Build();
+
+// Refuses to start outside Development unless a default authorization policy is configured or
+// Security:AllowAnonymous is true.
+app.EnsureSecureStartup();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+app.MapStaticAssets();
+
+// /health/live is liveness and does no I/O. /health/ready also probes the API.
+app.MapHealthChecks("/health/live", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("live"),
+}).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+}).AllowAnonymous();
+
+app.MapRazorComponents<AspireWorkspace.App>()
+    .AddInteractiveServerRenderMode();
+
+app.Run();

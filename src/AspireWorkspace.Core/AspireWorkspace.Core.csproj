@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>net10.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(BundledNETCoreAppPackageVersion)', '11.0'))">$(TargetFrameworks);net11.0</TargetFrameworks>
+		<PackageId>AspireWorkspace.Core</PackageId>
+		<Description>Shared contract of AspireWorkspace: the local endpoint directory, workspace settings, stable service URLs, development certificates and a CA-trusting HTTP handler.</Description>
+		<PackageTags>aspire;dotnet-aspire;gateway;yarp;localhost;development</PackageTags>
+		<RootNamespace>AspireWorkspace</RootNamespace>
+	</PropertyGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="AspireWorkspace.Core.Tests" />
+	</ItemGroup>
+</Project>

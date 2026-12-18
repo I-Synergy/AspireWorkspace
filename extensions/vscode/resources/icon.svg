@@ -1,0 +1,16 @@
+<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <!-- Aspire Workspace: several services (left) behind one gateway (right) -->
+  <rect x="16" y="16" width="224" height="224" rx="56" fill="#4f46e5"/>
+  <g stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.85">
+    <line x1="84" y1="84" x2="150" y2="128"/>
+    <line x1="84" y1="128" x2="150" y2="128"/>
+    <line x1="84" y1="172" x2="150" y2="128"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="76" cy="84" r="18"/>
+    <circle cx="76" cy="128" r="18"/>
+    <circle cx="76" cy="172" r="18"/>
+  </g>
+  <circle cx="170" cy="128" r="38" fill="none" stroke="#ffffff" stroke-width="14"/>
+  <circle cx="170" cy="128" r="14" fill="#ffffff"/>
+</svg>

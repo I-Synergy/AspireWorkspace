@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<!-- net10.0 so any machine with the tool's runtime (.NET 10 or newer) can run it; RollForward lets a newer runtime execute it. -->
+		<TargetFramework>net10.0</TargetFramework>
+		<RollForward>LatestMajor</RollForward>
+		<RootNamespace>AspireWorkspace.VSCode</RootNamespace>
+		<AssemblyName>AspireWorkspace.VSCode.Core</AssemblyName>
+		<!-- Sidecar of the VS Code extension: published framework-dependent into extensions/vscode/dist/core and started as `dotnet AspireWorkspace.VSCode.Core.dll`. Never a NuGet package. -->
+		<IsPackable>false</IsPackable>
+		<UseAppHost>false</UseAppHost>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+		<IncludeSymbols>false</IncludeSymbols>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\AspireWorkspace.Core\AspireWorkspace.Core.csproj" />
+		<ProjectReference Include="..\AspireWorkspace.Control\AspireWorkspace.Control.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="AspireWorkspace.VSCode.Core.Tests" />
+	</ItemGroup>
+</Project>

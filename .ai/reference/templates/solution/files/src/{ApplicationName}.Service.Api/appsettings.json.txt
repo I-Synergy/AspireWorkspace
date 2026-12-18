@@ -1,0 +1,14 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft": "Warning"
+    }
+  },
+  "Telemetry": {
+    "DefaultTags": {
+      "Application": "AspireWorkspace.Service.Api"
+    }
+  },
+  "AllowedHosts": "*"
+}

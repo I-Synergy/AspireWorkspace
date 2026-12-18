@@ -1,0 +1,42 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+TestResults/
+packages/
+artifacts/
+
+# Scratch space (packs, sample run output, temp tool installs)
+.tmp/
+run/
+
+# IDE / user files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+
+# Local secrets and certificates must never be committed
+*.pfx
+*.key
+*.key.pem
+
+# AI Workspace Manager: resolver cache and platform links
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ai/tmp/
+.claude/skills/
+.claude/agents/
+.github/skills/
+.github/agents/
+.github/instructions/
+.github/prompts/
+.claude/commands/
+.claude/instructions/
+.claude/rules/*.instructions.md
+.agents/skills/
+.github/hooks/

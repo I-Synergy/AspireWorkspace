@@ -1,0 +1,9 @@
+<Project>
+	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<IsPackable>false</IsPackable>
+		<!-- ASPIRE00x: experimental Aspire APIs used by the AppHosts. -->
+		<NoWarn>$(NoWarn);ASPIREDOTNET001;ASPIRE001</NoWarn>
+	</PropertyGroup>
+</Project>
