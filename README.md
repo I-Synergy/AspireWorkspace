@@ -1,1 +1,155 @@
 # AspireWorkspace
+
+Run any number of independent [.NET Aspire](https://aspire.dev) AppHosts side by side on one developer machine, with **fully dynamic ports**, while every service stays reachable at a **stable name**:
+
+```
+https://identity.dev.localhost
+https://orders-api.dev.localhost
+https://portal.dev.localhost
+```
+
+Issuers, redirect URIs, CORS origins and cross-AppHost calls keep working when Aspire hands out different ports after every restart, and AppHosts from different repositories (your own and customers') can reference each other without sharing a port plan.
+
+## Why
+
+Fixed ports collide as soon as two AppHosts run at once, and a service that moves to another port changes its OpenID Connect issuer, which breaks every token and every client that cached it. AspireWorkspace pins the *name* instead of the port:
+
+* one **gateway** per machine (YARP, loopback only) serves `https://<service>.dev.localhost`;
+* every AppHost **publishes** its dynamic endpoints into a per-user **endpoint directory**;
+* the gateway watches that directory and routes by host name. Nothing in any repository pins a port.
+
+## Packages
+
+| Package | What it is |
+| --- | --- |
+| `AspireWorkspace.Tool` | The `aspire-workspace` dotnet tool: gateway and commands (`init`, `start`, `stop`, `list`, `doctor`, `trust`, `untrust`). |
+| `AspireWorkspace.Hosting` | AppHost extensions: `PublishToWorkspace`, `ReferenceWorkspace`, `WithWorkspaceEnvironment`. |
+| `AspireWorkspace.Core` | The shared contract: directory reader/writer, settings, stable URLs, certificates, and an `HttpMessageHandler` that trusts the workspace CA. |
+
+The packages contain no product or customer data. Targets: `net10.0` and `net11.0`.
+
+## Quick start
+
+One time per machine:
+
+```powershell
+dotnet tool install --global AspireWorkspace.Tool
+aspire-workspace init            # creates the CA and the *.dev.localhost certificate, prints the CA path
+aspire-workspace trust           # optional, Windows: adds the CA to the current user's store (asks first)
+aspire-workspace start           # run the gateway (keep it open, or run it as a background task)
+```
+
+In every AppHost project:
+
+```powershell
+dotnet add package AspireWorkspace.Hosting
+```
+
+```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+// Publishes the dynamic endpoints as https://identity.dev.localhost
+builder.AddDotnetProject("identity", "../Identity.Api/Identity.Api.csproj")
+    .WithHttpEndpoint().WithHttpsEndpoint()
+    .WithWorkspaceEnvironment()          // ASPIRE_WORKSPACE_DOMAIN / _PORT / _CA for the service
+    .PublishToWorkspace("identity");
+
+// In another AppHost (another repository): reach it by its stable name.
+builder.AddDotnetProject("orders", "../Orders.Api/Orders.Api.csproj")
+    .WithHttpEndpoint().WithHttpsEndpoint()
+    .ReferenceWorkspace("identity")      // sets IDENTITY_URL=https://identity.dev.localhost
+    .PublishToWorkspace("orders");
+```
+
+Inside a service, build issuer URLs from the stable name and trust the CA for that client only:
+
+```csharp
+var settings = AspireWorkspace.WorkspaceSettings.Load();
+var issuer = settings.StableUrl("identity");                       // port 443 is omitted
+using var handler = AspireWorkspace.Http.WorkspaceHttp.CreateTrustingHandler(settings);
+```
+
+`aspire-workspace doctor` explains anything that does not work.
+
+### Reference modes
+
+| Mode | Behaviour |
+| --- | --- |
+| `StableName` (default) | The variable gets `https://<name>.<domain>[:<port>]`. No waiting; the URL never changes. |
+| `Direct` | Waits (default 30 s, configurable) for a live directory entry and uses its current direct URL. If none appears the resource fails to start with a descriptive error that is also written to the AppHost log. |
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `aspire-workspace init [--trust] [--yes]` | Create or renew the CA, leaf certificate and CRL; print the CA path and SPKI. `--trust` also runs `trust`. |
+| `aspire-workspace start` | Run the gateway in the foreground, bound to `127.0.0.1` and `::1`. A second `start` exits with a clear message. |
+| `aspire-workspace stop` | Stop the running gateway. |
+| `aspire-workspace list [--json]` | Live services: name, direct URLs, stable URL, AppHost pid, whether the entry is the active one or a fallback. |
+| `aspire-workspace doctor` | Certificates and expiry, port, directory permissions, name resolution, gateway health, CRL endpoint, system trust, reachability of every live service. Exit code 1 on blocking problems. |
+| `aspire-workspace trust [--yes]` / `untrust [--yes]` | Explicitly add or remove the CA in `Cert:\CurrentUser\Root` (Windows). Prints what it will do and asks first. Other platforms print instructions. |
+
+Nothing ever changes a trust store, the hosts file or a firewall unless you run `trust`.
+
+## Settings
+
+Precedence per value: environment variable, then `settings.json`, then the default.
+
+| Setting | Environment variable | `settings.json` | Default |
+| --- | --- | --- | --- |
+| Domain | `ASPIRE_WORKSPACE_DOMAIN` | `domain` | `dev.localhost` |
+| Gateway port | `ASPIRE_WORKSPACE_PORT` | `port` | `443` (the stable URL omits it) |
+| Endpoint directory | `ASPIRE_WORKSPACE_DIR` | - | `%LOCALAPPDATA%\AspireWorkspace\endpoints`, or `$XDG_DATA_HOME/aspire-workspace/endpoints` (`~/.local/share/aspire-workspace/endpoints`) |
+| CRL port | `ASPIRE_WORKSPACE_CRL_PORT` | `crlPort` | `18443` |
+
+`settings.json` lives next to the endpoint directory (in its parent), as do `certs/` and the gateway lock. All AppHosts, the gateway and the services of one workspace must see the same values.
+
+## How it works
+
+1. `PublishToWorkspace("x")` subscribes to Aspire's `ResourceEndpointsAllocatedEvent` and writes `endpoints/x/<appHostPid>.json` atomically. Entries are per AppHost process, so two AppHosts publishing the same name no longer overwrite each other.
+2. The gateway routes `x.<domain>` to the newest *live* entry of `x` (older live entries are fallbacks). Liveness is the process id plus its start time, so dead and recycled pids are ignored without any cleanup.
+3. Entries are removed on graceful AppHost shutdown and on process exit; a crash simply leaves a file that is ignored.
+
+See [docs/architecture.md](https://github.com/I-Synergy/AspireWorkspace/blob/main/docs/architecture.md) for the file format, routing rules, the restart sequence and the failure modes.
+
+## Security notes
+
+* The gateway listens on loopback only, and forwards only to loopback destinations; an entry that points anywhere else is ignored and reported. Because of that it accepts any certificate from a backend (Aspire's development certificates); the traffic never leaves the machine.
+* The CA is **name constrained** to `<domain>`: even if its key were stolen it cannot vouch for other sites. The CA private key stays in the per-user certificate directory (mode 0600 on Unix, per-user profile ACL on Windows); the leaf lasts one year and is renewed from the same CA, so renewing needs no new trust.
+* The endpoint directory is writable by the current user only (0700 on Unix, user profile ACL on Windows). Anyone who can write there can redirect a stable name to another loopback port, so do not relocate it somewhere shared. `doctor` warns about that.
+* Trust is **per client**. .NET clients can trust the CA without touching any store (`WorkspaceHttp.CreateTrustingHandler`). Browsers and curl need the CA in a store: run `aspire-workspace trust` (Windows, current user) or follow the instructions it prints on other platforms. `untrust` reverses it.
+* Windows Schannel clients (curl, PowerShell's older stacks) insist on a revocation check, and a private CA has no revocation server, which fails with `CRYPT_E_NO_REVOCATION_CHECK`/offline errors. The leaf therefore points at `http://127.0.0.1:<crlPort>/ca.crl`, which the gateway serves (an empty, signed CRL). `curl --ssl-no-revoke` is the escape hatch if that port is taken.
+* Browsers scope cookies per host name, not per port. With one host name per service (`identity.dev.localhost`, `portal.dev.localhost`) cookies and local storage of different apps no longer leak into each other the way they do on `localhost:<port>`.
+
+## Limitations
+
+* **Mobile (iOS, Android, emulators and devices) is not supported yet.** `*.localhost` and a loopback-only gateway are not reachable from another device, and the CA would have to be installed on it.
+* Linux and macOS: the code is cross-platform and the Core/Tool tests run on Linux in CI, but the end-to-end flow has only been run on Windows. Binding port 443 needs privileges there; set `ASPIRE_WORKSPACE_PORT=8443` instead. `*.localhost` must resolve to loopback (systemd-resolved and macOS do; otherwise add hosts entries yourself).
+* The Aspire dashboards are not proxied; each AppHost keeps its own dynamic dashboard URL.
+* If the gateway is not running, AppHosts still start; the extension logs a single warning pointing at `aspire-workspace doctor`.
+* The gateway terminates TLS with a certificate loaded at start; after renewal restart it.
+* A resource that fails in `Direct` mode may already have published its endpoints; the gateway will answer 502 for it until the AppHost stops.
+* WebSocket and gRPC pass through YARP but are not exercised by the sample.
+
+## Samples
+
+`samples/` holds two AppHosts (Identity and Consumer) with their APIs, none of which pins a port. `scripts/Run-Sample.ps1` runs the whole story on a non-privileged port with temporary directories and prints PASS/FAIL per check: stable names, a JWT issued by one AppHost and validated by the other, the Identity restart on new ports, the Direct-mode timeout and the gateway-down warning. It trusts the CA only through `curl --cacert` and the sample's own handler; no system trust store is touched.
+
+```powershell
+./scripts/Run-Sample.ps1
+```
+
+## Building
+
+```powershell
+dotnet build AspireWorkspace.slnx
+dotnet test tests/AspireWorkspace.Core.Tests
+dotnet test tests/AspireWorkspace.Hosting.Tests
+dotnet test tests/AspireWorkspace.Tool.Tests
+```
+
+The SDK is pinned in `global.json`. Releases are published from `main` by `.github/workflows/ci.yml` through NuGet trusted publishing (no API key in the repository); versions are `yyyy.1MMdd.1HHmm`.
+
+## License
+
+MIT. See [LICENSE](https://github.com/I-Synergy/AspireWorkspace/blob/main/LICENSE).
