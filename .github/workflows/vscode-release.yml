@@ -1,0 +1,202 @@
+# Publishes the VS Code extension to the Marketplace and Open VSX.
+#
+# The extension lives in a monorepo next to the NuGet packages, so this workflow is separate from the package
+# release: it runs only when something the extension is built from changes on main, and its tags carry the
+# prefix `vscode-` (for example vscode-2026.11218.11940) so they never collide with the package versions.
+#
+# Versions are never bumped by hand. Each release derives its version from the UTC build time in the form
+# YYYY.1MMdd.1HHmm (the same scheme as the sibling extensions):
+#   1. derive the build number (or accept one via workflow_dispatch),
+#   2. stop when the tag already exists,
+#   3. set the version in package.json for this run only,
+#   4. run the quality gate, package the VSIX, check its size and publish it,
+#   5. tag the commit and create a GitHub Release with notes from the commits since the previous vscode- tag.
+#
+# `main` is never modified and no changelog or release-notes file is committed by this workflow.
+name: VS Code extension release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "extensions/vscode/**"
+      - "src/AspireWorkspace.VSCode.Core/**"
+      - "src/AspireWorkspace.Control/**"
+      - "src/AspireWorkspace.Core/**"
+      - ".github/workflows/vscode-release.yml"
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Build number (YYYY.1MMdd.1HHmm). Leave empty to use the current UTC time."
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  # Open VSX trusted publishing: the job exchanges a GitHub OIDC ID token for a short-lived Open VSX token.
+  # Do not add a personal access token based secret for Open VSX here; it would take precedence and silently
+  # disable trusted publishing.
+  id-token: write
+
+concurrency:
+  group: vscode-release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # The environment `production` is restricted to the `main` branch, so a feature branch cannot publish even
+    # if it runs this workflow. The Open VSX publisher registration must name this repository
+    # (I-Synergy/AspireWorkspace), the workflow file `vscode-release.yml` and the environment `production`,
+    # otherwise the token exchange is rejected. The Marketplace needs the secret VSCE_PAT in that environment.
+    environment: production
+    name: Version, publish and tag
+    runs-on: ubuntu-latest
+    env:
+      MSBUILDDISABLENODEREUSE: "1"
+    steps:
+      - name: Checkout (full history and tags)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Install Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: lts/*
+
+      # The SDK version is declared once, in global.json.
+      - name: Install .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          global-json-file: global.json
+
+      - name: Resolve build number
+        id: build
+        env:
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          BUILD_NUMBER="${INPUT_BUILD_NUMBER:-}"
+          if [ -z "$BUILD_NUMBER" ]; then
+            BUILD_NUMBER="$(date -u +%Y.1%m%d.1%H%M)"
+          fi
+          if ! [[ "$BUILD_NUMBER" =~ ^[0-9]{4}\.1[0-9]{4}\.1[0-9]{4}(\.[0-9]{1,2})?$ ]]; then
+            echo "::error::Invalid build number '$BUILD_NUMBER'. Expected YYYY.1MMdd.1HHmm."
+            exit 1
+          fi
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "tag=vscode-$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Skip when the tag already exists
+        id: check
+        env:
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::notice::Tag ${TAG} already exists; skipping release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.check.outputs.skip != 'true'
+        working-directory: extensions/vscode
+        run: npm ci --ignore-scripts
+
+      - name: Set release version
+        if: steps.check.outputs.skip != 'true'
+        working-directory: extensions/vscode
+        env:
+          VERSION: ${{ steps.build.outputs.build_number }}
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+
+      - name: Quality gate (typecheck, tests)
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          (cd extensions/vscode && npm run typecheck && npm test)
+          dotnet test tests/AspireWorkspace.Control.Tests -c Release -nodeReuse:false -p:UseSharedCompilation=false
+          dotnet test tests/AspireWorkspace.VSCode.Core.Tests -c Release -nodeReuse:false -p:UseSharedCompilation=false
+
+      - name: Package the VSIX
+        if: steps.check.outputs.skip != 'true'
+        working-directory: extensions/vscode
+        env:
+          VERSION: ${{ steps.build.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          npm run package:ci
+          mv aspireworkspace.vsix "aspireworkspace-${VERSION}.vsix"
+          size=$(stat -c%s "aspireworkspace-${VERSION}.vsix")
+          echo "VSIX size: $size bytes"
+          if [ "$size" -gt 16777216 ]; then
+            echo "::error::VSIX exceeds 16 MB"
+            exit 1
+          fi
+
+      - name: Publish to the VS Code Marketplace
+        if: steps.check.outputs.skip != 'true'
+        working-directory: extensions/vscode
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          VERSION: ${{ steps.build.outputs.build_number }}
+        run: npx --no-install vsce publish --packagePath "aspireworkspace-${VERSION}.vsix"
+
+      - name: Publish to Open VSX
+        if: steps.check.outputs.skip != 'true'
+        working-directory: extensions/vscode
+        env:
+          VERSION: ${{ steps.build.outputs.build_number }}
+        run: npx --yes --ignore-scripts ovsx@1.3.0 publish "aspireworkspace-${VERSION}.vsix" --trusted-publishing --skip-duplicate
+
+      - name: Generate release notes
+        id: notes
+        if: steps.check.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.build.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          previous_tag="$(git describe --tags --abbrev=0 --match 'vscode-*' HEAD 2>/dev/null || true)"
+          if [ -n "$previous_tag" ]; then
+            range="${previous_tag}..HEAD"
+          else
+            range="HEAD"
+          fi
+          notes_file="${RUNNER_TEMP:-/tmp}/release-notes.md"
+          {
+            echo "## VS Code extension ${VERSION} - $(date -u +%Y-%m-%d)"
+            echo
+            git log --no-merges --pretty=format:'- %s (%h)%n' "$range" -- \
+              extensions/vscode src/AspireWorkspace.VSCode.Core src/AspireWorkspace.Control src/AspireWorkspace.Core
+          } > "$notes_file"
+          echo "notes_file=$notes_file" >> "$GITHUB_OUTPUT"
+
+      - name: Create and push the annotated tag
+        if: steps.check.outputs.skip != 'true'
+        env:
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "VS Code extension ${TAG#vscode-}" HEAD
+          git push origin "$TAG"
+
+      - name: Create the GitHub release and attach the VSIX
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.build.outputs.tag }}
+          VERSION: ${{ steps.build.outputs.build_number }}
+          NOTES_FILE: ${{ steps.notes.outputs.notes_file }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" \
+            --title "VS Code extension ${VERSION}" \
+            --notes-file "$NOTES_FILE" \
+            --verify-tag \
+            --latest=false \
+            "extensions/vscode/aspireworkspace-${VERSION}.vsix"
