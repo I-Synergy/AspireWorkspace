@@ -1,7 +1,9 @@
 # Build, test, pack and publish AspireWorkspace (NuGet packages AspireWorkspace.Core, .Hosting and .Tool).
 #
 # Differences from the I-Synergy.Framework pipeline this was derived from:
-#   - No Key Vault / Azure SignTool signing steps (no signing certificate is configured for this repository).
+#   - Signing uses the same Key Vault certificate and variables (AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_KEYVAULT_URI,
+#     AZURE_SIGNING_CERTIFICATE, TIMESTAMP_URL). nuget.org requires signed packages once a certificate is registered.
+#     The Entra app needs a federated credential for repo:I-Synergy/AspireWorkspace:environment:production.
 #   - No SonarCloud, MAUI or trim-smoke jobs.
 #
 # Publishing uses NuGet trusted publishing (OIDC): there is no long-lived API key. The nuget.org policy must match this file exactly:
@@ -245,7 +247,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write   # push the release tag
-      id-token: write   # OIDC to nuget.org (trusted publishing)
+      id-token: write   # OIDC to Azure Key Vault and nuget.org
     steps:
       # GITHUB_TOKEN may be refused for a tag whose commit changes .github/workflows/; RELEASE_TOKEN (fine-grained PAT with
       # Contents and Workflows read/write) is used when that optional secret exists, GITHUB_TOKEN otherwise.
@@ -255,11 +257,67 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
+      - name: Install Azure SignTool
+        shell: pwsh
+        run: |
+          # Pinned: a tool release must not silently change what signs a published package.
+          $version = '2026.11111.11200'
+          $toolPath = Join-Path $env:RUNNER_TEMP 'signing-tool'
+          if (Test-Path $toolPath) { Remove-Item -Path $toolPath -Recurse -Force }
+          # From RUNNER_TEMP: inside the repository global.json would demand the pinned SDK.
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $cli = [version]((dotnet --version).Trim())
+            if ($cli.Major -lt 10) { throw "AzureSignTool.Cli needs a .NET 10 or later CLI to install; the image provides $cli." }
+            dotnet tool install AzureSignTool.Cli --version $version --tool-path $toolPath
+            if ($LASTEXITCODE -ne 0) { throw 'AzureSignTool.Cli install failed.' }
+          }
+          finally { Pop-Location }
+          Add-Content -Path $env:GITHUB_PATH -Value $toolPath
+
       - name: Download packages
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
         with:
           name: nupkgs
           path: packages
+
+      # No `az login`: the identity has a vault access policy, not a subscription role. GitHub issues the
+      # OIDC token (id-token: write) and WorkloadIdentityCredential exchanges it for a vault token.
+      - name: Fetch OIDC token for Key Vault
+        shell: pwsh
+        env:
+          CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: |
+          $tokenFile = Join-Path $env:RUNNER_TEMP 'azure-federated-token'
+          $response = Invoke-RestMethod `
+            -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" `
+            -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }
+          Set-Content -Path $tokenFile -Value $response.value -NoNewline -Encoding utf8NoBOM
+          @(
+            "AZURE_CLIENT_ID=$env:CLIENT_ID"
+            "AZURE_TENANT_ID=$env:TENANT_ID"
+            "AZURE_AUTHORITY_HOST=https://login.microsoftonline.com/"
+            "AZURE_FEDERATED_TOKEN_FILE=$tokenFile"
+          ) | Add-Content -Path $env:GITHUB_ENV
+
+      - name: Sign NuGet packages
+        shell: pwsh
+        env:
+          KEY_VAULT_URI: ${{ vars.AZURE_KEYVAULT_URI }}
+          SIGNING_CERTIFICATE: ${{ vars.AZURE_SIGNING_CERTIFICATE }}
+          TIMESTAMP_URL: ${{ vars.TIMESTAMP_URL }}
+        run: |
+          AzureSignTool sign `
+            -kvu "$env:KEY_VAULT_URI" `
+            -kvc "$env:SIGNING_CERTIFICATE" `
+            -act WorkloadIdentityCredential `
+            --timestamp-rfc3161 "$env:TIMESTAMP_URL" `
+            -td sha256 -v `
+            --sign-nuget-contents `
+            --sign-nuget-contents-filter "AspireWorkspace.*" `
+            (Get-ChildItem -Path 'packages' -Filter *.nupkg).FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Package signing failed.' }
 
       - name: NuGet login (trusted publishing)
         id: nuget
