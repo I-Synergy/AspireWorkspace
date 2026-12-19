@@ -21,5 +21,6 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 
 ### Fixed
 
+* `up` starts the AppHosts of a workspace file one at a time, each after the previous one published its service. Started together, AppHosts that build the same projects failed on locked output files (`CS2012`). An AppHost that exits before publishing (a build error) is reported as failed at once instead of after the 90 s timeout.
 * `doctor`: the gateway check validates the certificate against the real name instead of `127.0.0.1`, and the service reachability probe prefers IPv4 (a refused `::1` connect no longer eats the whole timeout on Windows).
 * Samples: Identity and Consumer answer 200 on `/`.
