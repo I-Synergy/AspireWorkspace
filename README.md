@@ -176,7 +176,7 @@ dotnet test tests/AspireWorkspace.Hosting.Tests
 dotnet test tests/AspireWorkspace.Tool.Tests
 ```
 
-The SDK is pinned in `global.json`. Releases are published from `main` by `.github/workflows/ci.yml` through NuGet trusted publishing (no API key in the repository); versions are `yyyy.1MMdd.1HHmm`. The VS Code extension is published separately by `.github/workflows/vscode-release.yml` (Marketplace and Open VSX both through trusted publishing, no tokens stored, in the `production` environment) when something it is built from changes on `main`; its tags are prefixed `vscode-`.
+The SDK is pinned in `global.json`. Releases are published from `main` by `.github/workflows/ci.yml` through NuGet trusted publishing (no API key in the repository), after the packages are signed with the Key Vault certificate (AzureSignTool, OIDC; the `AZURE_*` repository variables); versions are `yyyy.1MMdd.1HHmm`. The VS Code extension is published separately by `.github/workflows/vscode-release.yml` (Marketplace and Open VSX both through trusted publishing, no tokens stored, in the `production` environment) when something it is built from changes on `main`; its tags are prefixed `vscode-`.
 
 ## Documentation
 
