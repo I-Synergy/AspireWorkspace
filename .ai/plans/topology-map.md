@@ -1,6 +1,6 @@
 # Plan: v2 workspace map (topology view)
 
-Status: APPROVED by the owner (defaults accepted); PR 1 in progress. Parent plan: `vscode-extension.md` (section "v2: graphical overview", decisions Q5, condition 6 of the council record). Nothing here changes a decision the council or the owner already made.
+Status: APPROVED by the owner (defaults accepted); PR 1 built (branch worktree-topology-pr1), PR 2 built on top of it (branch topology-pr2); neither pushed yet. Parent plan: `vscode-extension.md` (section "v2: graphical overview", decisions Q5, condition 6 of the council record). Nothing here changes a decision the council or the owner already made.
 
 ## Goal
 A webview "Workspace map" in the existing extension: gateway on the left, AppHosts next, services on the right, links between services, and live traffic per service (UniFi-topology style, reference image in the parent plan). It follows the VS Code theme colours.
@@ -39,3 +39,7 @@ A webview "Workspace map" in the existing extension: gateway on the left, AppHos
 2. Refresh by polling every 2 s (simple, no push channel). Default: polling.
 3. Own SVG layout instead of ELK.js. Default: own layout.
 4. Release: the map ships with the next automatic release after PR 3 merges.
+
+## Notes from building PR 2
+- The stats endpoint wants `Host: 127.0.0.1`, but the gateway certificate is for `*.<domain>`. SocketsHttpHandler takes the TLS name from the Host header, so the usual trusting handler rejects it (`RemoteCertificateNameMismatch`). `GatewayStatsClient` therefore validates itself: chain to the workspace CA as the only root, the leaf must be `*.<domain>`, only the name-mismatch error is tolerated. Tested with a foreign CA and a wrong domain.
+- `map.get` reads the counters on every call (2 s timeout); the poll interval of PR 3 decides the load.

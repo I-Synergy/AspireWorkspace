@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ContractError, parseDoctor, parseServices, parseSettings, parseStatus, parseCandidates, parseWorkspaceFile } from "../src/common/protocol.ts";
+import { ContractError, parseDoctor, parseServices, parseSettings, parseStatus, parseCandidates, parseMap, parseWorkspaceFile } from "../src/common/protocol.ts";
 
 const status = {
   schemaVersion: 1,
@@ -71,4 +71,49 @@ test("parseCandidates and the 'up' fix", () => {
   assert.throws(() => parseCandidates({}), /not an array/);
   const report = parseDoctor({ schemaVersion: 1, ok: true, checks: [{ id: "service:x", name: "Service x", status: "warning", detail: "d", fix: "up" }] });
   assert.equal(report.checks[0]?.fix, "up");
+});
+
+const map = {
+  schemaVersion: 1,
+  gateway: { running: true, pid: 4711, port: 443, domain: "dev.localhost" },
+  appHosts: [{ pid: 5, startUtc: "2026-12-18T10:00:00Z", services: ["consumer"] }],
+  services: [
+    {
+      name: "consumer",
+      appHostPid: 5,
+      https: "https://localhost:61027",
+      http: null,
+      stableUrl: "https://consumer.dev.localhost",
+      active: true,
+      references: ["identity"],
+      traffic: { requests: 10, errors: 1, perSecond: 0.167, errorRate: 0.1 },
+    },
+  ],
+  trafficAvailable: true,
+  windowSeconds: 60,
+};
+
+test("parseMap accepts the documented shape (the golden JSON of the sidecar)", () => {
+  const parsed = parseMap(map);
+  assert.equal(parsed.services[0]?.references[0], "identity");
+  assert.equal(parsed.services[0]?.traffic?.requests, 10);
+  assert.equal(parsed.gateway.port, 443);
+});
+
+test("parseMap accepts no traffic and a stopped gateway", () => {
+  const parsed = parseMap({ ...map, gateway: { running: false, pid: null, port: null, domain: "dev.localhost" }, trafficAvailable: false, windowSeconds: null, services: [{ ...map.services[0], traffic: null }] });
+  assert.equal(parsed.trafficAvailable, false);
+  assert.equal(parsed.services[0]?.traffic, null);
+});
+
+test("parseMap fails closed on anything that is not the contract", () => {
+  assert.throws(() => parseMap({ ...map, schemaVersion: 2 }), /unsupported schemaVersion/);
+  assert.throws(() => parseMap(null), ContractError);
+  assert.throws(() => parseMap({ ...map, services: {} }), /not an array/);
+  assert.throws(() => parseMap({ ...map, trafficAvailable: "yes" }), /not a boolean/);
+  assert.throws(() => parseMap({ ...map, services: [{ ...map.services[0], references: ["a", 1] }] }), /not a string/);
+  assert.throws(() => parseMap({ ...map, services: [{ ...map.services[0], traffic: { requests: -1, errors: 0, perSecond: 0, errorRate: 0 } }] }), /negative/);
+  assert.throws(() => parseMap({ ...map, services: [{ ...map.services[0], traffic: { requests: 1, errors: 5, perSecond: 0, errorRate: 0 } }] }), /inconsistent/);
+  assert.throws(() => parseMap({ ...map, services: [{ ...map.services[0], traffic: { requests: 1, errors: 0, perSecond: 0, errorRate: 3 } }] }), /inconsistent/);
+  assert.throws(() => parseMap({ ...map, appHosts: [{ pid: "5", startUtc: "x", services: [] }] }), /not a number/);
 });

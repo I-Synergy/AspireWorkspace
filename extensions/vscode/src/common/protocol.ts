@@ -75,6 +75,42 @@ export interface AppHostCandidate {
   suggestedName: string;
 }
 
+export interface MapTraffic {
+  requests: number;
+  errors: number;
+  perSecond: number;
+  errorRate: number;
+}
+
+export interface MapService {
+  name: string;
+  appHostPid: number;
+  https: string | null;
+  http: string | null;
+  stableUrl: string;
+  /** The entry the gateway routes to; older entries of the same name are fallbacks. */
+  active: boolean;
+  /** Names this service declares it calls. They may not be running. */
+  references: string[];
+  /** Gateway counters; only ever present on the active entry, and only when the gateway answered. */
+  traffic: MapTraffic | null;
+}
+
+export interface MapAppHost {
+  pid: number;
+  startUtc: string;
+  services: string[];
+}
+
+export interface MapReport {
+  schemaVersion: number;
+  gateway: { running: boolean; pid: number | null; port: number | null; domain: string };
+  appHosts: MapAppHost[];
+  services: MapService[];
+  trafficAvailable: boolean;
+  windowSeconds: number | null;
+}
+
 export interface SettingsSnapshot {
   domain: string;
   port: number;
@@ -253,4 +289,70 @@ export function parseCandidates(value: unknown): AppHostCandidate[] {
     const c = obj(raw, "candidate");
     return { project: str(c, "project"), suggestedName: str(c, "suggestedName") };
   });
+}
+
+function arr(o: Obj, key: string): unknown[] {
+  const v = o[key];
+  if (!Array.isArray(v)) {
+    throw new ContractError(`'${key}' is not an array`);
+  }
+  return v;
+}
+
+function strings(o: Obj, key: string): string[] {
+  return arr(o, key).map((v) => {
+    if (typeof v !== "string") {
+      throw new ContractError(`'${key}' holds a value that is not a string`);
+    }
+    return v;
+  });
+}
+
+function nonNegative(o: Obj, key: string): number {
+  const v = num(o, key);
+  if (v < 0) {
+    throw new ContractError(`'${key}' is negative`);
+  }
+  return v;
+}
+
+function parseTraffic(raw: unknown): MapTraffic | null {
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  const t = obj(raw, "traffic");
+  const traffic = { requests: nonNegative(t, "requests"), errors: nonNegative(t, "errors"), perSecond: nonNegative(t, "perSecond"), errorRate: nonNegative(t, "errorRate") };
+  if (traffic.errors > traffic.requests || traffic.errorRate > 1) {
+    throw new ContractError("traffic numbers are inconsistent");
+  }
+  return traffic;
+}
+
+/** The workspace map. Any deviation (unknown schemaVersion, wrong type, inconsistent numbers) throws; the map shows "unknown", never invented data. */
+export function parseMap(value: unknown): MapReport {
+  const o = obj(value, "map");
+  const gateway = obj(o["gateway"], "gateway");
+  return {
+    schemaVersion: schema(o),
+    gateway: { running: bool(gateway, "running"), pid: numOrNull(gateway, "pid"), port: numOrNull(gateway, "port"), domain: str(gateway, "domain") },
+    appHosts: arr(o, "appHosts").map((raw) => {
+      const a = obj(raw, "appHost");
+      return { pid: num(a, "pid"), startUtc: str(a, "startUtc"), services: strings(a, "services") };
+    }),
+    services: arr(o, "services").map((raw) => {
+      const r = obj(raw, "service");
+      return {
+        name: str(r, "name"),
+        appHostPid: num(r, "appHostPid"),
+        https: strOrNull(r, "https"),
+        http: strOrNull(r, "http"),
+        stableUrl: str(r, "stableUrl"),
+        active: bool(r, "active"),
+        references: strings(r, "references"),
+        traffic: parseTraffic(r["traffic"]),
+      };
+    }),
+    trafficAvailable: bool(o, "trafficAvailable"),
+    windowSeconds: numOrNull(o, "windowSeconds"),
+  };
 }
