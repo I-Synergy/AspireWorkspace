@@ -15,7 +15,6 @@ internal sealed class WorkspaceRunner(WorkspaceSettings settings, IAppHostProces
         var previous = state.Read();
         var records = previous.Where(r => !SameFile(r.WorkspaceFile, file.FilePath)).ToList();
         var results = new List<UpResult>();
-        var pending = new List<(WorkspaceAppHost AppHost, UpRecord Record)>();
 
         foreach (var appHost in file.AppHosts)
         {
@@ -28,27 +27,26 @@ internal sealed class WorkspaceRunner(WorkspaceSettings settings, IAppHostProces
                 continue;
             }
 
+            UpRecord record;
             try
             {
                 var project = WorkspaceFileEditor.ResolveProject(file.Resolve(appHost));
                 var (pid, start) = processes.Start(project);
-                var record = new UpRecord(file.FilePath, appHost.Name, pid, start);
+                record = new UpRecord(file.FilePath, appHost.Name, pid, start);
                 records.Add(record);
-                pending.Add((appHost, record));
+                state.Write(records); // recorded at once, so 'down' can stop it even if this 'up' is interrupted while waiting
             }
             catch (Exception ex) when (ex is WorkspaceFileException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
                 results.Add(new UpResult(appHost.Name, UpOutcome.Failed, ex.Message));
+                continue;
             }
-        }
 
-        state.Write(records);
-
-        var deadline = DateTime.UtcNow + readyTimeout;
-        foreach (var (appHost, _) in pending)
-        {
+            // One AppHost at a time: the AppHosts of a workspace usually build the same projects (the shared libraries), and two builds
+            // at the same moment fail on locked output files. The next one starts when this one has published its service.
+            var deadline = DateTime.UtcNow + readyTimeout;
             var ready = false;
-            while (!(ready = IsLive(appHost.Name)) && DateTime.UtcNow < deadline)
+            while (!(ready = IsLive(appHost.Name)) && DateTime.UtcNow < deadline && processes.IsAlive(record.Pid, record.StartUtc))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await Task.Delay(pollInterval, cancellationToken).ConfigureAwait(false);
@@ -56,9 +54,12 @@ internal sealed class WorkspaceRunner(WorkspaceSettings settings, IAppHostProces
 
             results.Add(ready
                 ? new UpResult(appHost.Name, UpOutcome.Started, "started")
-                : new UpResult(appHost.Name, UpOutcome.StartedNotReady, "started, but its service is not published yet (still starting?)"));
+                : processes.IsAlive(record.Pid, record.StartUtc)
+                    ? new UpResult(appHost.Name, UpOutcome.StartedNotReady, "started, but its service is not published yet (still starting?)")
+                    : new UpResult(appHost.Name, UpOutcome.Failed, "exited before it published its service (a build error? run 'dotnet run' in the AppHost folder to see it)"));
         }
 
+        state.Write(records);
         return [.. file.AppHosts.Select(a => results.First(r => r.Name == a.Name))];
     }
 

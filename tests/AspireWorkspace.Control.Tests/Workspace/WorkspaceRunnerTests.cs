@@ -1,3 +1,5 @@
+using AspireWorkspace.Endpoints;
+
 namespace AspireWorkspace.Control.Workspace;
 
 [TestClass]
@@ -54,6 +56,51 @@ public sealed class WorkspaceRunnerTests
         Assert.AreEqual(UpOutcome.Started, first[0].Outcome);
         CollectionAssert.AreEqual(new[] { UpOutcome.Started, UpOutcome.Reused }, second.Select(r => r.Outcome).ToArray());
         Assert.HasCount(2, rig.Processes.Started, "identity must run once, consumer once");
+    }
+
+    [TestMethod]
+    public async Task Up_StartsOneAppHostAtATime_TheNextOnlyAfterTheFirstPublished()
+    {
+        using var rig = new Rig();
+        var file = rig.File("p", "consumer", "identity");
+        var firstWasPublishedWhenTheSecondStarted = false;
+        rig.Processes.OnStart = project =>
+        {
+            if (project.Contains("Identity", StringComparison.OrdinalIgnoreCase))
+            {
+                firstWasPublishedWhenTheSecondStarted = new EndpointDirectoryReader(rig.Settings.DirectoryPath).ReadLiveByName().ContainsKey("consumer");
+            }
+        };
+
+        var results = await rig.Runner.UpAsync(file, CancellationToken.None);
+
+        Assert.IsTrue(firstWasPublishedWhenTheSecondStarted, "two AppHosts that build the same projects must not build at the same time");
+        CollectionAssert.AreEqual(new[] { UpOutcome.Started, UpOutcome.Started }, results.Select(r => r.Outcome).ToArray());
+    }
+
+    [TestMethod]
+    public async Task Up_ReportsFailed_WhenAnAppHostExitsBeforePublishing_AndStillTriesTheNext()
+    {
+        using var rig = new Rig();
+        rig.Processes.ExitImmediately.Add("Consumer");
+        var results = await rig.Runner.UpAsync(rig.File("p", "consumer", "identity"), CancellationToken.None);
+
+        Assert.AreEqual(UpOutcome.Failed, results[0].Outcome);
+        StringAssert.Contains(results[0].Detail, "exited");
+        Assert.AreEqual(UpOutcome.Started, results[1].Outcome);
+    }
+
+    [TestMethod]
+    public async Task Up_WaitsOnlyAsLongAsTheAppHostRuns_SoABuildErrorIsReportedAtOnce()
+    {
+        using var rig = new Rig();
+        rig.Processes.ExitImmediately.Add("Api");
+        var started = System.Diagnostics.Stopwatch.StartNew();
+
+        var results = await rig.Runner.UpAsync(rig.File("p", "api"), CancellationToken.None);
+
+        Assert.AreEqual(UpOutcome.Failed, results[0].Outcome);
+        Assert.IsLessThan(250, started.ElapsedMilliseconds, "no waiting for the ready timeout (300 ms in this rig) when the process is already gone");
     }
 
     [TestMethod]

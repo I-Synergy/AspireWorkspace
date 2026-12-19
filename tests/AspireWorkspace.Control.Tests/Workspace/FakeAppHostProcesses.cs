@@ -14,10 +14,22 @@ internal sealed class FakeAppHostProcesses(string endpointDirectory, bool publis
 
     public List<int> Killed { get; } = [];
 
+    /// <summary>Runs at the start of every <see cref="Start"/>, before anything is published.</summary>
+    public Action<string>? OnStart { get; set; }
+
+    /// <summary>Projects whose process "exits" at once, like an AppHost that fails to build.</summary>
+    public HashSet<string> ExitImmediately { get; } = [];
+
     public (int Pid, DateTime StartUtc) Start(string projectPath)
     {
+        OnStart?.Invoke(projectPath);
         Started.Add(projectPath);
         var pid = _next++;
+        if (ExitImmediately.Any(e => projectPath.Contains(e, StringComparison.OrdinalIgnoreCase)))
+        {
+            return (pid, DateTime.UtcNow);
+        }
+
         Alive.Add(pid);
         if (publishOnStart)
         {
