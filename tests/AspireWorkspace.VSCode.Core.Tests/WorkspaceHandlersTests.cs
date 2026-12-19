@@ -70,6 +70,73 @@ public sealed class WorkspaceHandlersTests
         Assert.AreEqual(Environment.ProcessId, row.GetProperty("appHostPid").GetInt32());
     }
 
+    private const string MapGolden = """
+        {
+          "schemaVersion": 1,
+          "gateway": { "running": false, "pid": null, "port": null, "domain": "dev.localhost" },
+          "appHosts": [ { "pid": PID, "startUtc": "START", "services": [ "consumer" ] } ],
+          "services": [
+            {
+              "name": "consumer",
+              "appHostPid": PID,
+              "https": "https://localhost:61027",
+              "http": null,
+              "stableUrl": "https://consumer.dev.localhost",
+              "active": true,
+              "references": [ "identity" ],
+              "traffic": null
+            }
+          ],
+          "trafficAvailable": false,
+          "windowSeconds": null
+        }
+        """;
+
+    [TestMethod]
+    public async Task MapGet_KeepsItsJsonContract()
+    {
+        using var f = new Fixture();
+        var start = ProcessLiveness.CurrentProcessStartUtc();
+        new EndpointDirectoryWriter(f.Settings.DirectoryPath).Write(new ServiceEntry(
+            "consumer", Environment.ProcessId, start, DateTime.UtcNow, [new EndpointInfo("https", "https://localhost:61027")])
+        {
+            References = ["identity"],
+        });
+
+        var map = await f.CallAsync("map.get");
+
+        var expected = MapGolden
+            .Replace("PID", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Replace("START", map.GetProperty("appHosts")[0].GetProperty("startUtc").GetString());
+        using var wanted = JsonDocument.Parse(expected);
+        Assert.AreEqual(Normalize(wanted.RootElement), Normalize(map));
+    }
+
+    [TestMethod]
+    public async Task MapGet_IsScopedByAWorkspaceFile()
+    {
+        using var f = new Fixture();
+        var writer = new EndpointDirectoryWriter(f.Settings.DirectoryPath);
+        var start = ProcessLiveness.CurrentProcessStartUtc();
+        writer.Write(new ServiceEntry("identity", Environment.ProcessId, start, DateTime.UtcNow, [new EndpointInfo("https", "https://localhost:1")]));
+        writer.Write(new ServiceEntry("other", Environment.ProcessId, start, DateTime.UtcNow, [new EndpointInfo("https", "https://localhost:2")]));
+        var file = Path.Combine(Path.GetTempPath(), $"aw-map-{Guid.NewGuid():N}", "aspire-workspace.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(file)!, "Identity.AppHost"));
+        File.WriteAllText(file, """{ "version": 1, "appHosts": [ { "name": "identity", "path": "Identity.AppHost" } ] }""");
+        try
+        {
+            var map = await f.CallAsync("map.get", new { file });
+            Assert.AreEqual("identity", map.GetProperty("services").EnumerateArray().Single().GetProperty("name").GetString());
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
+
+    private static string Normalize(JsonElement element) => JsonSerializer.Serialize(element);
+
     [TestMethod]
     public async Task SettingsSet_WritesTheFile_KeepsUnknownKeys_AndReportsTheNewValues()
     {

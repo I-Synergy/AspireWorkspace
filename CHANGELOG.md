@@ -17,6 +17,7 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 * `vscode-release.yml`: publishes the extension to the Marketplace and Open VSX from `main` (date based version, `vscode-` tags, VSIX size check, GitHub Release with the VSIX attached). Extension icon.
 * `vscode-ci.yml`: typecheck, tests and VSIX packaging for the extension.
 * Groundwork for the workspace map: entries carry an optional `references` list (filled by `ReferenceWorkspace`, informational only), and the gateway counts requests and 5xx responses per service and serves them at `/__workspace/stats` (loopback address only, never on a service name).
+* VS Code sidecar: `map.get` (optionally scoped by `{ file }`) returns the data for the workspace map: gateway, AppHosts, services with their declared references and, when the gateway answers, traffic per service. Without a running or answering gateway the traffic is simply absent. The extension parses it fail-closed (`parseMap`). Read-only; the certificate of the gateway is accepted only when it chains to the workspace CA and is the workspace wildcard.
 * Samples (Identity and Consumer AppHosts) and `scripts/Run-Sample.ps1`.
 * CI with trusted publishing to nuget.org.
 

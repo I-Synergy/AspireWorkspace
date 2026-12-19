@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AspireWorkspace.Control;
 using AspireWorkspace.Control.Doctor;
+using AspireWorkspace.Control.Map;
 using AspireWorkspace.Control.Services;
 using AspireWorkspace.VSCode.Protocol;
 
@@ -21,6 +22,7 @@ internal sealed class WorkspaceHandlers(Func<WorkspaceSettings> loadSettings, Fu
             ["status"] = (_, _) => Task.FromResult<object?>(StatusReport.Create(loadSettings())),
             ["services"] = (p, _) => Task.FromResult<object?>(ServiceList.Read(loadSettings(), WorkspaceFileHandlers.ScopeOf(p))),
             ["doctor"] = DoctorAsync,
+            ["map.get"] = async (p, ct) => await MapBuilder.BuildAsync(loadSettings(), WorkspaceFileHandlers.ScopeOf(p), ct).ConfigureAwait(false),
             ["settings.get"] = (_, _) => Task.FromResult<object?>(settingsEditor.Read(loadSettings())),
             ["settings.set"] = SetSettingsAsync,
         };

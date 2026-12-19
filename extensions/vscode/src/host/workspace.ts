@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { parseCandidates, parseDoctor, parseServices, parseSettings, parseStatus, parseWorkspaceFile, ContractError, type AppHostCandidate, type SettingsSnapshot, type WorkspaceFileInfo } from "../common/protocol.ts";
+import { parseCandidates, parseDoctor, parseMap, parseServices, parseSettings, parseStatus, parseWorkspaceFile, ContractError, type AppHostCandidate, type MapReport, type SettingsSnapshot, type WorkspaceFileInfo } from "../common/protocol.ts";
 import { RpcError } from "../common/rpc-client.ts";
 import type { WorkspaceSnapshot } from "../common/state.ts";
 import { dotnetPath } from "./cli.ts";
@@ -85,6 +85,12 @@ export class Workspace implements vscode.Disposable {
   async refreshAll(): Promise<void> {
     await this.refreshState();
     await this.refreshDoctor();
+  }
+
+  /** The data of the workspace map, scoped to the workspace file when there is one. Read on demand; it is not part of the shared snapshot. */
+  async map(): Promise<MapReport> {
+    const file = this.snapshot.workspaceFile?.filePath ?? undefined;
+    return parseMap(await this.sidecar.call("map.get", file ? { file } : undefined));
   }
 
   /** The folder the workspace file is looked up from: the first opened folder. */
