@@ -22,7 +22,15 @@ try {
       entryPoints: ["./src/webview/main.ts"],
       outfile: "./dist/webview.js",
     }),
-]);
+    build({
+      ...base,
+      platform: "browser",
+      format: "iife",
+      target: "es2022",
+      entryPoints: ["./src/webview/map.ts"],
+      outfile: "./dist/map.js",
+    }),
+  ]);
 } catch {
   process.exit(1);
 }

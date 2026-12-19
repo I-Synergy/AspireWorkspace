@@ -1,12 +1,7 @@
 import * as vscode from "vscode";
 import { gatewayState, type WorkspaceSnapshot } from "../common/state.ts";
+import { nonce } from "./webview-html.ts";
 import { parseWebviewMessage, type HostToWebview, type ViewState, type WebviewCommand } from "../common/messages.ts";
-
-function nonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /** The doctor checklist as a webview in the side bar. The webview renders data; the host decides what runs. */
 export class DoctorView implements vscode.WebviewViewProvider {
