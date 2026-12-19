@@ -29,6 +29,7 @@ export class MapPanel implements vscode.Disposable {
       return;
     }
     MapPanel.current = new MapPanel(extensionUri, load);
+    void MapPanel.current.refresh();
   }
 
   private constructor(extensionUri: vscode.Uri, load: () => Promise<MapReport>) {
@@ -43,7 +44,6 @@ export class MapPanel implements vscode.Disposable {
     this.panel.onDidChangeViewState(() => this.schedule());
     this.panel.onDidDispose(() => this.dispose());
     this.schedule();
-    void this.refresh();
   }
 
   async refresh(): Promise<void> {

@@ -49,7 +49,7 @@ $ca = Join-Path $certs 'ca.pem'
 $started = New-Object System.Collections.Generic.List[int]
 $results = New-Object System.Collections.Generic.List[object]
 
-function Add-Result([string]$Name, [bool]$Ok, [string]$Detail = '') {
+function Show-Result([string]$Name, [bool]$Ok, [string]$Detail = '') {
     $results.Add([pscustomobject]@{ Name = $Name; Ok = $Ok; Detail = $Detail })
     $tag = if ($Ok) { 'PASS' } else { 'FAIL' }
     Write-Host ("[{0}] {1}{2}" -f $tag, $Name, $(if ($Detail) { " - $Detail" } else { '' }))
@@ -121,63 +121,63 @@ try {
     }
 
     & dotnet $tool init | Out-Host
-    Add-Result 'init creates CA and leaf' ((Test-Path $ca) -and (Test-Path (Join-Path $certs 'leaf.pem')))
+    Show-Result 'init creates CA and leaf' ((Test-Path $ca) -and (Test-Path (Join-Path $certs 'leaf.pem')))
 
     # 1. AppHost without gateway: must warn, not fail.
     $identity = Start-AppHost 'identity-apphost' 'Identity.AppHost'
     $ok = Wait-Until { @(Get-Entries 'identity').Count -ge 1 }
-    Add-Result 'Identity AppHost publishes its entry without a gateway' $ok
+    Show-Result 'Identity AppHost publishes its entry without a gateway' $ok
     $warned = Wait-Until { (Get-Content (Join-Path $run 'identity-apphost.out.log') -Raw -ErrorAction SilentlyContinue) -match 'gateway is not reachable' } 20
-    Add-Result 'AppHost warns when the gateway is not running (and keeps running)' ($warned -and -not $identity.HasExited)
+    Show-Result 'AppHost warns when the gateway is not running (and keeps running)' ($warned -and -not $identity.HasExited)
 
     # 2. Gateway.
     $gateway = Start-Logged 'gateway' @($tool, 'start')
     $ok = Wait-Until { try { (Invoke-Curl @("$(& $stable 'x')/__workspace/health")).Code -eq '200' } catch { $false } } 30
-    Add-Result 'gateway is healthy (HTTPS, CA via --cacert, revocation check ON)' $ok
+    Show-Result 'gateway is healthy (HTTPS, CA via --cacert, revocation check ON)' $ok
     $crl = Invoke-Curl @("http://127.0.0.1:$CrlPort/ca.crl", '-o', 'NUL')
-    Add-Result 'gateway serves the CRL on the loopback http port' ($crl.Code -eq '200') $crl.Code
+    Show-Result 'gateway serves the CRL on the loopback http port' ($crl.Code -eq '200') $crl.Code
 
     $ok = Wait-Until { (Invoke-Curl @("$(& $stable 'identity')/health")).Code -eq '200' } 60
-    Add-Result 'identity reachable at its stable name (entry written before the gateway started)' $ok
+    Show-Result 'identity reachable at its stable name (entry written before the gateway started)' $ok
 
     # 3. Consumer AppHost.
     $consumer = Start-AppHost 'consumer-apphost' 'Consumer.AppHost'
     $ok = Wait-Until { (Invoke-Curl @("$(& $stable 'consumer')/health")).Code -eq '200' } 90
-    Add-Result 'consumer reachable at its stable name' $ok
+    Show-Result 'consumer reachable at its stable name' $ok
 
     $cfg = Invoke-Curl @("$(& $stable 'consumer')/config")
-    Add-Result 'consumer received the stable identity URL (no port pinned anywhere)' ($cfg.Body -match [regex]::Escape((& $stable 'identity'))) $cfg.Body
+    Show-Result 'consumer received the stable identity URL (no port pinned anywhere)' ($cfg.Body -match [regex]::Escape((& $stable 'identity'))) $cfg.Body
 
     $oidc = Invoke-Curl @("$(& $stable 'identity')/.well-known/openid-configuration")
-    Add-Result 'issuer equals the stable URL' ($oidc.Body -match ('"issuer":"' + [regex]::Escape((& $stable 'identity')) + '"')) 
+    Show-Result 'issuer equals the stable URL' ($oidc.Body -match ('"issuer":"' + [regex]::Escape((& $stable 'identity')) + '"')) 
 
     function Get-Token { ((Invoke-Curl @('-X', 'POST', "$(& $stable 'identity')/token")).Body | ConvertFrom-Json).access_token }
     $token = Get-Token
     $who = Invoke-Curl @('-H', "Authorization: Bearer $token", "$(& $stable 'consumer')/whoami")
-    Add-Result 'JWT from Identity validates in Consumer (cross-AppHost, stable issuer)' ($who.Code -eq '200' -and $who.Body -match 'sample-user') "$($who.Code) $($who.Body)"
+    Show-Result 'JWT from Identity validates in Consumer (cross-AppHost, stable issuer)' ($who.Code -eq '200' -and $who.Body -match 'sample-user') "$($who.Code) $($who.Body)"
     $unauth = Invoke-Curl @("$(& $stable 'consumer')/whoami")
-    Add-Result 'no token -> 401' ($unauth.Code -eq '401')
+    Show-Result 'no token -> 401' ($unauth.Code -eq '401')
     $call = Invoke-Curl @("$(& $stable 'consumer')/call-identity")
-    Add-Result 'Consumer HttpClient calls Identity through the stable URL' ($call.Code -eq '200' -and $call.Body -match '^200') $call.Body
+    Show-Result 'Consumer HttpClient calls Identity through the stable URL' ($call.Code -eq '200' -and $call.Body -match '^200') $call.Body
 
     # 4. Restart Identity on new ports.
     $oldPids = @(Get-Entries 'identity' | ForEach-Object { $_.appHostPid })
     $before = @(Get-Entries 'identity' | ForEach-Object { $_.endpoints | Where-Object scheme -eq 'https' | ForEach-Object url })
     Stop-Tree $identity
     $gone = Wait-Until { (Invoke-Curl @("$(& $stable 'identity')/health")).Code -eq '404' } 30
-    Add-Result 'killed AppHost: gateway drops the route (404, dead pid ignored)' $gone
+    Show-Result 'killed AppHost: gateway drops the route (404, dead pid ignored)' $gone
     $identity2 = Start-AppHost 'identity-apphost-2' 'Identity.AppHost'
     $back = Wait-Until { (Invoke-Curl @("$(& $stable 'identity')/health")).Code -eq '200' } 90
-    Add-Result 'restarted Identity is reachable under the same stable name' $back
+    Show-Result 'restarted Identity is reachable under the same stable name' $back
     $after = @(Get-Entries 'identity' | Where-Object { $oldPids -notcontains $_.appHostPid } | ForEach-Object { $_.endpoints | Where-Object scheme -eq 'https' | ForEach-Object url })
-    Add-Result 'Aspire picked different dynamic ports' ($before.Count -gt 0 -and $after.Count -gt 0 -and ($before -join ',') -ne ($after -join ',')) "before=$($before -join ',') after=$($after -join ',')"
+    Show-Result 'Aspire picked different dynamic ports' ($before.Count -gt 0 -and $after.Count -gt 0 -and ($before -join ',') -ne ($after -join ',')) "before=$($before -join ',') after=$($after -join ',')"
     # The restarted Identity has a new signing key. JwtBearer notices the unknown key id on the first request (which fails),
     # refreshes the metadata through the stable URL, and accepts the following ones: that is standard key rotation, not a gateway effect.
     $token2 = Get-Token
     $firstCode = (Invoke-Curl @('-H', "Authorization: Bearer $token2", "$(& $stable 'consumer')/whoami")).Code
     $who2 = $null
     $ok = Wait-Until { $script:who2 = Invoke-Curl @('-H', "Authorization: Bearer $token2", "$(& $stable 'consumer')/whoami"); $script:who2.Code -eq '200' } 20
-    Add-Result 'new JWT validates in Consumer after the Identity restart (Consumer not restarted)' $ok "first request: $firstCode, then: $($who2.Code) $($who2.Body)"
+    Show-Result 'new JWT validates in Consumer after the Identity restart (Consumer not restarted)' $ok "first request: $firstCode, then: $($who2.Code) $($who2.Body)"
 
     # 5. Direct mode, target missing: descriptive failure.
     $direct = Start-AppHost 'consumer-direct-apphost' 'Consumer.AppHost' @{
@@ -186,13 +186,13 @@ try {
         $text = (Get-Content (Join-Path $run 'consumer-direct-apphost.out.log') -Raw -ErrorAction SilentlyContinue) + (Get-Content (Join-Path $run 'consumer-direct-apphost.err.log') -Raw -ErrorAction SilentlyContinue)
         $text -match "references workspace service 'missing-service' in Direct mode"
     } 90
-    Add-Result 'Direct mode with a missing service fails with a descriptive message' $failed
+    Show-Result 'Direct mode with a missing service fails with a descriptive message' $failed
 }
 catch {
-    Add-Result 'script error' $false $_.Exception.Message
+    Show-Result 'script error' $false $_.Exception.Message
 }
 finally {
-    foreach ($p in @($direct, $consumer, $identity2, $identity, $gateway)) { if ($p) { try { Stop-Tree $p } catch { } } }
+    foreach ($p in @($direct, $consumer, $identity2, $identity, $gateway)) { if ($p) { try { Stop-Tree $p } catch { Write-Verbose "Could not stop a process: $($_.Exception.Message)" } } }
     $leftover = @(Get-ChildItem $env:ASPIRE_WORKSPACE_DIR -Recurse -Filter *.json -ErrorAction SilentlyContinue).Count
     Write-Host "Directory entries left after shutdown (killed processes cannot clean up; readers ignore them): $leftover"
 }
