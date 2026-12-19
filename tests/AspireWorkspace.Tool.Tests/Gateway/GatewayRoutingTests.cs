@@ -240,4 +240,23 @@ public sealed class GatewayRoutingTests
         Assert.StartsWith("404:", (await GetAsync(client, "localhost", GatewayHost.StatsPath))!, "not served on a name that merely resolves to loopback");
         Assert.StartsWith("404:", (await GetAsync(client, "evil.example", GatewayHost.StatsPath))!, "not served on a rebound host name");
     }
+
+    [TestMethod]
+    public async Task Stats_CountServerErrors_WhenTheBackendRefusesConnections()
+    {
+        using var temp = new TempDirectory();
+        var (gateway, client, writer, _) = await StartGatewayAsync(temp);
+        await using var _g = gateway;
+        using var _c = client;
+        writer.Write(Entry("broken", "http://127.0.0.1:1"));
+        var first = await PollAsync(() => GetAsync(client, "broken.dev.localhost"), r => r!.StartsWith("5", StringComparison.Ordinal));
+        StringAssert.StartsWith(first, "502:");
+        await GetAsync(client, "broken.dev.localhost");
+
+        var stats = await GetAsync(client, client.BaseAddress!.Authority, GatewayHost.StatsPath);
+        using var json = System.Text.Json.JsonDocument.Parse(stats![4..]);
+        var broken = json.RootElement.GetProperty("services").GetProperty("broken");
+        Assert.IsGreaterThanOrEqualTo(2, broken.GetProperty("errors").GetInt32());
+        Assert.AreEqual(1.0, broken.GetProperty("errorRate").GetDouble(), 0.001);
+    }
 }
