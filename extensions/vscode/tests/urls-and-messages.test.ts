@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commandForFix, parseWebviewMessage, WEBVIEW_COMMANDS } from "../src/common/messages.ts";
+import { commandForFix, parseMapMessage, parseWebviewMessage, WEBVIEW_COMMANDS } from "../src/common/messages.ts";
 import { isSafeUrl } from "../src/common/urls.ts";
 
 test("only local http(s) URLs are safe to open", () => {
@@ -33,4 +33,32 @@ test("no webview command carries --yes or any argument surface", () => {
   assert.equal(commandForFix("trust"), "runTrust");
   assert.equal(commandForFix("start"), "startGateway");
   assert.equal(commandForFix("up"), "runUp");
+});
+
+test("the map webview can only refresh, or ask to open or copy a service by a valid name", () => {
+  assert.deepEqual(parseMapMessage({ type: "refresh" }), { type: "refresh" });
+  assert.deepEqual(parseMapMessage({ type: "openService", name: "identity" }), { type: "openService", name: "identity" });
+  assert.deepEqual(parseMapMessage({ type: "copyUrl", name: "my-api" }), { type: "copyUrl", name: "my-api" });
+  // Extra fields are dropped, so nothing else can ride along.
+  assert.deepEqual(parseMapMessage({ type: "openService", name: "identity", url: "https://evil.example", args: ["--yes"] }), { type: "openService", name: "identity" });
+});
+
+test("the map webview cannot send a URL, a path, a command or a malformed name", () => {
+  for (const bad of [
+    undefined,
+    null,
+    "refresh",
+    {},
+    { type: "runTrust" },
+    { type: "openService" },
+    { type: "openService", name: 5 },
+    { type: "openService", name: "https://evil.example" },
+    { type: "openService", name: "../x" },
+    { type: "openService", name: "Identity" },
+    { type: "openService", name: "-a" },
+    { type: "copyUrl", name: "a".repeat(64) },
+    { type: "openService", name: "" },
+  ]) {
+    assert.equal(parseMapMessage(bad), undefined, JSON.stringify(bad));
+  }
 });

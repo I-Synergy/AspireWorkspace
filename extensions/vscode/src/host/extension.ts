@@ -5,6 +5,7 @@ import { gatewayState, statusBarModel } from "../common/state.ts";
 import { isSafeUrl } from "../common/urls.ts";
 import { runDotnetToolInstall, runTool, runToolInTerminal, toolPath } from "./cli.ts";
 import { DoctorView } from "./doctor-view.ts";
+import { MapPanel } from "./map-panel.ts";
 import { confirmationDetail, currentValue, savedMessage, validateSetting } from "./settings-prompt.ts";
 import { ServicesTree } from "./services-tree.ts";
 import { Workspace } from "./workspace.ts";
@@ -290,6 +291,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("aspireWorkspace.runTrust", () => handle("runTrust")),
     vscode.commands.registerCommand("aspireWorkspace.up", () => handle("runUp")),
     vscode.commands.registerCommand("aspireWorkspace.down", runDown),
+    vscode.commands.registerCommand("aspireWorkspace.openMap", () => MapPanel.show(context.extensionUri, () => workspace.map())),
     vscode.commands.registerCommand("aspireWorkspace.addAppHost", addAppHost),
     vscode.commands.registerCommand("aspireWorkspace.removeAppHost", removeAppHost),
     vscode.commands.registerCommand("aspireWorkspace.changePort", () => handle("changePort")),

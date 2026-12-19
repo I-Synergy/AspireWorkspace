@@ -1,4 +1,5 @@
 import type { DoctorCheck } from "../common/protocol.ts";
+import { isFromHost } from "../common/host-origin.ts";
 import { commandForFix, type HostToWebview, type ViewState, type WebviewCommand } from "../common/messages.ts";
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
@@ -103,8 +104,7 @@ function render(state: ViewState): void {
 
 window.addEventListener("message", (event: MessageEvent<HostToWebview>) => {
   // Only the frame that hosts this webview may send state: check the sender and, where the browser tells us, its origin.
-  const hostOrigin = window.location.ancestorOrigins?.[0];
-  if (event.source !== window.parent || (hostOrigin !== undefined && event.origin !== hostOrigin)) {
+  if (!isFromHost({ fromParentFrame: event.source === window.parent, origin: event.origin, hostOrigin: window.location.ancestorOrigins?.[0] })) {
     return;
   }
   const message = event.data;

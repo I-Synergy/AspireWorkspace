@@ -80,6 +80,11 @@
     ],
     "commands": [
       {
+        "command": "aspireWorkspace.openMap",
+        "title": "Aspire Workspace: Open Workspace Map",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "aspireWorkspace.refresh",
         "title": "Aspire Workspace: Refresh",
         "icon": "$(refresh)"
@@ -165,6 +170,11 @@
           "group": "navigation@1"
         },
         {
+          "command": "aspireWorkspace.openMap",
+          "when": "view == aspireWorkspace.services",
+          "group": "navigation@3"
+        },
+        {
           "command": "aspireWorkspace.refresh",
           "when": "view == aspireWorkspace.services",
           "group": "navigation@2"
@@ -172,17 +182,17 @@
         {
           "command": "aspireWorkspace.addAppHost",
           "when": "view == aspireWorkspace.services",
-          "group": "navigation@3"
+          "group": "navigation@4"
         },
         {
           "command": "aspireWorkspace.up",
           "when": "view == aspireWorkspace.services && aspireWorkspace.hasWorkspaceFile",
-          "group": "navigation@4"
+          "group": "navigation@5"
         },
         {
           "command": "aspireWorkspace.down",
           "when": "view == aspireWorkspace.services && aspireWorkspace.hasWorkspaceFile",
-          "group": "navigation@5"
+          "group": "navigation@6"
         }
       ],
       "view/item/context": [
