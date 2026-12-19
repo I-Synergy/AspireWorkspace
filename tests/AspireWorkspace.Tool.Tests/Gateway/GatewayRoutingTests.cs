@@ -214,4 +214,49 @@ public sealed class GatewayRoutingTests
         using var again = GatewayLock.TryAcquire(settings, 8443);
         Assert.IsNotNull(again);
     }
+
+    [TestMethod]
+    public async Task Stats_CountPerService_AndAreServedOnlyOnTheLoopbackAddress()
+    {
+        using var temp = new TempDirectory();
+        var (gateway, client, writer, _) = await StartGatewayAsync(temp);
+        await using var _g = gateway;
+        using var _c = client;
+        await using var backend = await Backend.StartAsync("one");
+        writer.Write(Entry("svc", backend.Url));
+        await PollAsync(() => GetAsync(client, "svc.dev.localhost"), r => r!.StartsWith("200:", StringComparison.Ordinal));
+        await GetAsync(client, "svc.dev.localhost");
+        await GetAsync(client, "svc.dev.localhost", "/missing");
+
+        var stats = await GetAsync(client, client.BaseAddress!.Authority, GatewayHost.StatsPath);
+        StringAssert.StartsWith(stats, "200:");
+        using var json = System.Text.Json.JsonDocument.Parse(stats![4..]);
+        Assert.AreEqual(1, json.RootElement.GetProperty("schemaVersion").GetInt32());
+        var svc = json.RootElement.GetProperty("services").GetProperty("svc");
+        Assert.IsGreaterThanOrEqualTo(3, svc.GetProperty("requests").GetInt32());
+        Assert.AreEqual(0, svc.GetProperty("errors").GetInt32());
+
+        Assert.StartsWith("404:", (await GetAsync(client, "svc.dev.localhost", GatewayHost.StatsPath))!, "not served on a proxied service name");
+        Assert.StartsWith("404:", (await GetAsync(client, "localhost", GatewayHost.StatsPath))!, "not served on a name that merely resolves to loopback");
+        Assert.StartsWith("404:", (await GetAsync(client, "evil.example", GatewayHost.StatsPath))!, "not served on a rebound host name");
+    }
+
+    [TestMethod]
+    public async Task Stats_CountServerErrors_WhenTheBackendRefusesConnections()
+    {
+        using var temp = new TempDirectory();
+        var (gateway, client, writer, _) = await StartGatewayAsync(temp);
+        await using var _g = gateway;
+        using var _c = client;
+        writer.Write(Entry("broken", "http://127.0.0.1:1"));
+        var first = await PollAsync(() => GetAsync(client, "broken.dev.localhost"), r => r!.StartsWith("5", StringComparison.Ordinal));
+        StringAssert.StartsWith(first, "502:");
+        await GetAsync(client, "broken.dev.localhost");
+
+        var stats = await GetAsync(client, client.BaseAddress!.Authority, GatewayHost.StatsPath);
+        using var json = System.Text.Json.JsonDocument.Parse(stats![4..]);
+        var broken = json.RootElement.GetProperty("services").GetProperty("broken");
+        Assert.IsGreaterThanOrEqualTo(2, broken.GetProperty("errors").GetInt32());
+        Assert.AreEqual(1.0, broken.GetProperty("errorRate").GetDouble(), 0.001);
+    }
 }

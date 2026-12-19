@@ -12,6 +12,7 @@ namespace AspireWorkspace.Tool.Gateway;
 internal static class GatewayHost
 {
     public const string HealthPath = GatewayPaths.Health;
+    public const string StatsPath = GatewayPaths.Stats;
 
     public static GatewayInstance Create(GatewayOptions options, Action<ILoggingBuilder>? configureLogging = null)
     {
@@ -91,11 +92,42 @@ internal static class GatewayHost
             app.Logger.LogWarning("CRL port {Port} is not available; Windows Schannel revocation checks (for example curl without --ssl-no-revoke) will fail until it is free.", busy);
         }
 
+        var traffic = new TrafficCounters(TimeProvider.System);
+        app.Use(async (context, next) =>
+        {
+            var service = ServiceOfHost(context.Request.Host.Host, settings.Domain);
+            await next(context);
+            if (service is not null && provider.ServiceNames.Contains(service, StringComparer.Ordinal))
+            {
+                traffic.Record(service, context.Response.StatusCode >= 500);
+            }
+        });
+
+        app.MapGet(StatsPath, (HttpContext context) => IsLoopbackHost(context.Request.Host.Host)
+            ? Results.Json(new { schemaVersion = 1, windowSeconds = traffic.WindowSeconds, services = traffic.Snapshot() })
+            : Results.NotFound());
         app.MapGet(HealthPath, () => Results.Json(new { status = "ok", domain = settings.Domain, services = provider.ServiceNames }));
         app.MapReverseProxy();
         app.MapFallback(context => NotFoundResponder.WriteAsync(context, settings, provider.ServiceNames));
         return new GatewayInstance(app);
     }
+
+    /// <summary>The service a request is addressed to (<c>identity.dev.localhost</c> gives <c>identity</c>), or <see langword="null"/>.</summary>
+    internal static string? ServiceOfHost(string host, string domain)
+    {
+        var suffix = "." + domain;
+        if (!host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var name = host[..^suffix.Length].ToLowerInvariant();
+        return ServiceName.IsValid(name) ? name : null;
+    }
+
+    /// <summary>True when the Host header names the loopback address itself, not a name that merely resolves to it.</summary>
+    internal static bool IsLoopbackHost(string host) =>
+        host is "127.0.0.1" or "[::1]" or "::1";
 
     private static bool CanBind(int port)
     {

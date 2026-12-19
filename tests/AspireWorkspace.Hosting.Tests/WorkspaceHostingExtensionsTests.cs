@@ -130,4 +130,32 @@ public sealed class WorkspaceHostingExtensionsTests
 
         Assert.IsEmpty(new EndpointDirectoryReader(env.Directory).ReadAll());
     }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task PublishToWorkspace_WritesDeclaredReferencesIntoTheEntry_WhateverTheCallOrder(bool referenceFirst)
+    {
+        using var env = new WorkspaceEnvironment();
+        var builder = DistributedApplication.CreateBuilder();
+        var container = builder.AddContainer("api", "image").WithHttpsEndpoint(targetPort: 8080, name: "https");
+        var api = referenceFirst
+            ? container.ReferenceWorkspace("identity").ReferenceWorkspace("billing").PublishToWorkspace("api")
+            : container.PublishToWorkspace("api").ReferenceWorkspace("identity").ReferenceWorkspace("billing");
+        var endpoint = api.Resource.Annotations.OfType<EndpointAnnotation>().Single();
+        endpoint.AllocatedEndpoint = new AllocatedEndpoint(endpoint, "localhost", 5443);
+
+        var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        await builder.Eventing.PublishAsync(new ResourceEndpointsAllocatedEvent(api.Resource, services));
+
+        var entry = new EndpointDirectoryReader(env.Directory).ReadAll().Single();
+        CollectionAssert.AreEquivalent(new[] { "identity", "billing" }, entry.References.ToArray());
+    }
+
+    [TestMethod]
+    public void EntryFactory_NormalizesReferences()
+    {
+        var entry = WorkspaceEntryFactory.Create("api", 1, DateTime.UtcNow, [], ["identity", "identity", "Not Valid"]);
+        CollectionAssert.AreEqual(new[] { "identity" }, entry.References.ToArray());
+    }
 }
