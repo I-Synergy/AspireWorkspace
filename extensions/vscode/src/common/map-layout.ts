@@ -124,158 +124,180 @@ function elbow(from: LayoutNode, to: LayoutNode): Array<readonly [number, number
   ];
 }
 
-export function layoutMap(map: MapReport, options: LayoutOptions = {}): MapLayout {
-  const collapsed = options.collapsed ?? new Set<number>();
-  const x0 = SIZE.padding;
-  const x1 = x0 + SIZE.width + SIZE.columnGap;
-  const x2 = x1 + SIZE.width + SIZE.columnGap;
+const MAX_LANES = 8;
 
-  const nodes: LayoutNode[] = [];
-  const edges: LayoutEdge[] = [];
-  const serviceNodes = new Map<string, LayoutNode>(); // active node of each visible service name
-  const visibleServices: Array<{ service: MapService; node: LayoutNode }> = [];
-  const hiddenNames = new Set<string>(); // active services folded away with their AppHost
-  const appHostNodes: Array<{ node: LayoutNode; services: MapService[] }> = [];
+interface VisibleService {
+  service: MapService;
+  node: LayoutNode;
+}
 
-  let y = SIZE.padding;
+interface AppHostGroup {
+  node: LayoutNode;
+  services: MapService[];
+}
+
+interface Columns {
+  x0: number;
+  x1: number;
+  x2: number;
+}
+
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function serviceNode(map: MapReport, service: MapService, x: number, y: number): LayoutNode {
+  return {
+    id: `svc:${service.appHostPid}:${service.name}`,
+    kind: "service",
+    x,
+    y,
+    width: SIZE.width,
+    height: SIZE.height,
+    title: service.name,
+    subtitle: serviceSubtitle(map, service),
+    status: service.active ? "running" : "fallback",
+    serviceName: service.name,
+  };
+}
+
+interface Placed {
+  nodes: LayoutNode[];
+  serviceNodes: Map<string, LayoutNode>; // active node of each visible service name
+  visibleServices: VisibleService[];
+  hiddenNames: Set<string>; // active services folded away with their AppHost
+  groups: AppHostGroup[];
+  y: number;
+}
+
+/** Places each AppHost with its services stacked beside it. */
+function placeAppHosts(map: MapReport, collapsed: ReadonlySet<number>, columns: Columns): Placed {
+  const placed: Placed = { nodes: [], serviceNodes: new Map(), visibleServices: [], hiddenNames: new Set(), groups: [], y: SIZE.padding };
   for (const appHost of map.appHosts) {
     const services = map.services.filter((s) => s.appHostPid === appHost.pid).sort((a, b) => a.name.localeCompare(b.name, "en"));
     const isCollapsed = collapsed.has(appHost.pid);
     const shown = isCollapsed ? [] : services;
-    for (const s of isCollapsed ? services : []) {
-      if (s.active) {
-        hiddenNames.add(s.name);
+    if (isCollapsed) {
+      for (const s of services.filter((x) => x.active)) {
+        placed.hiddenNames.add(s.name);
       }
     }
     const stack = Math.max(SIZE.height, shown.length * (SIZE.height + SIZE.rowGap) - SIZE.rowGap);
     shown.forEach((service, index) => {
-      const node: LayoutNode = {
-        id: `svc:${service.appHostPid}:${service.name}`,
-        kind: "service",
-        x: x2,
-        y: y + index * (SIZE.height + SIZE.rowGap),
-        width: SIZE.width,
-        height: SIZE.height,
-        title: service.name,
-        subtitle: serviceSubtitle(map, service),
-        status: service.active ? "running" : "fallback",
-        serviceName: service.name,
-      };
-      nodes.push(node);
-      visibleServices.push({ service, node });
+      const node = serviceNode(map, service, columns.x2, placed.y + index * (SIZE.height + SIZE.rowGap));
+      placed.nodes.push(node);
+      placed.visibleServices.push({ service, node });
       if (service.active) {
-        serviceNodes.set(service.name, node);
+        placed.serviceNodes.set(service.name, node);
       }
     });
+    const count = plural(services.length, "service");
     const hostNode: LayoutNode = {
       id: `host:${appHost.pid}`,
       kind: "appHost",
-      x: x1,
-      y: y + (stack - SIZE.height) / 2,
+      x: columns.x1,
+      y: placed.y + (stack - SIZE.height) / 2,
       width: SIZE.width,
       height: SIZE.height,
       title: `AppHost ${appHost.pid}`,
-      subtitle: isCollapsed ? `${services.length} service${services.length === 1 ? "" : "s"} (collapsed)` : `${services.length} service${services.length === 1 ? "" : "s"}`,
+      subtitle: isCollapsed ? `${count} (collapsed)` : count,
       status: "running",
       appHostPid: appHost.pid,
       collapsed: isCollapsed,
     };
-    nodes.push(hostNode);
-    appHostNodes.push({ node: hostNode, services });
-    y += stack + SIZE.groupGap;
+    placed.nodes.push(hostNode);
+    placed.groups.push({ node: hostNode, services });
+    placed.y += stack + SIZE.groupGap;
   }
+  return placed;
+}
 
-  // References to services that are not running get a ghost node at the end of the services column.
+/** References to services that are not running get a ghost node at the end of the services column. */
+function placeMissing(map: MapReport, placed: Placed, x: number): Map<string, LayoutNode> {
   const missing = new Map<string, LayoutNode>();
-  for (const { service } of visibleServices) {
-    if (!service.active) {
-      continue;
-    }
+  const isUnknown = (service: MapService, name: string) =>
+    name !== service.name && !placed.serviceNodes.has(name) && !placed.hiddenNames.has(name) && !map.services.some((s) => s.name === name) && !missing.has(name);
+  for (const { service } of placed.visibleServices.filter((v) => v.service.active)) {
     for (const name of service.references) {
-      if (name !== service.name && !serviceNodes.has(name) && !hiddenNames.has(name) && !map.services.some((s) => s.name === name) && !missing.has(name)) {
-        const node: LayoutNode = {
-          id: `missing:${name}`,
-          kind: "missing",
-          x: x2,
-          y,
-          width: SIZE.width,
-          height: SIZE.height,
-          title: name,
-          subtitle: "not running",
-          status: "missing",
-          serviceName: name,
-        };
-        y += SIZE.height + SIZE.rowGap;
-        missing.set(name, node);
-        nodes.push(node);
+      if (!isUnknown(service, name)) {
+        continue;
       }
+      const node: LayoutNode = {
+        id: `missing:${name}`,
+        kind: "missing",
+        x,
+        y: placed.y,
+        width: SIZE.width,
+        height: SIZE.height,
+        title: name,
+        subtitle: "not running",
+        status: "missing",
+        serviceName: name,
+      };
+      placed.y += SIZE.height + SIZE.rowGap;
+      missing.set(name, node);
+      placed.nodes.push(node);
     }
   }
+  return missing;
+}
 
-  const bottom = Math.max(y - (missing.size > 0 ? SIZE.rowGap : SIZE.groupGap), SIZE.padding + SIZE.height);
-
-  const centers = appHostNodes.map((a) => a.node.y + a.node.height / 2);
-  const gatewayY = centers.length > 0 ? centers.reduce((s, c) => s + c, 0) / centers.length - SIZE.height / 2 : SIZE.padding;
+function gatewayNodeOf(map: MapReport, groups: AppHostGroup[], x: number): LayoutNode {
+  const centers = groups.map((g) => g.node.y + g.node.height / 2);
+  const y = centers.length > 0 ? centers.reduce((sum, c) => sum + c, 0) / centers.length - SIZE.height / 2 : SIZE.padding;
   const gateway = map.gateway;
-  const gatewayNode: LayoutNode = {
+  return {
     id: "gateway",
     kind: "gateway",
-    x: x0,
-    y: gatewayY,
+    x,
+    y,
     width: SIZE.width,
     height: SIZE.height,
     title: "Gateway",
     subtitle: gateway.running ? `:${gateway.port ?? "?"} · *.${gateway.domain}` : "not running",
     status: gateway.running ? "running" : "stopped",
   };
-  nodes.unshift(gatewayNode);
+}
 
-  // Tree edges: gateway to every AppHost, AppHost to each of its visible services. Width and tone follow the traffic below the edge.
-  const hostLoads: Array<Load | undefined> = [];
-  for (const { node, services } of appHostNodes) {
-    const load = sumLoads(services.map(serviceLoad));
-    hostLoads.push(load);
-    const toHost = elbow(gatewayNode, node);
-    edges.push({
-      id: `edge:gateway:${node.id}`,
-      kind: "tree",
-      from: gatewayNode.id,
-      to: node.id,
-      points: toHost,
-      width: edgeWidth(load?.perSecond ?? 0),
-      tone: toneOf(load),
-      ...(appHostNodes.length > 1 ? { junction: toHost[1] } : {}),
-    });
-    const shown = visibleServices.filter((v) => v.service.appHostPid === node.appHostPid);
-    for (const { service, node: serviceNode } of shown) {
-      const load = serviceLoad(service);
-      const points = elbow(node, serviceNode);
-      edges.push({
-        id: `edge:${node.id}:${serviceNode.id}`,
-        kind: "tree",
-        from: node.id,
-        to: serviceNode.id,
-        points,
-        width: edgeWidth(load?.perSecond ?? 0),
-        tone: toneOf(load),
-        ...(shown.length > 1 ? { junction: points[1] } : {}),
-      });
+function treeEdge(from: LayoutNode, to: LayoutNode, load: Load | undefined, branches: number): LayoutEdge {
+  const points = elbow(from, to);
+  return {
+    id: `edge:${from.id}:${to.id}`,
+    kind: "tree",
+    from: from.id,
+    to: to.id,
+    points,
+    width: edgeWidth(load?.perSecond ?? 0),
+    tone: toneOf(load),
+    ...(branches > 1 ? { junction: points[1] } : {}),
+  };
+}
+
+/** Tree edges: gateway to every AppHost, AppHost to each of its visible services. Width and tone follow the traffic below the edge. */
+function treeEdges(gateway: LayoutNode, placed: Placed): LayoutEdge[] {
+  const edges: LayoutEdge[] = [];
+  for (const { node, services } of placed.groups) {
+    edges.push(treeEdge(gateway, node, sumLoads(services.map(serviceLoad)), placed.groups.length));
+    const shown = placed.visibleServices.filter((v) => v.service.appHostPid === node.appHostPid);
+    for (const { service, node: target } of shown) {
+      edges.push(treeEdge(node, target, serviceLoad(service), shown.length));
     }
   }
+  return edges;
+}
 
-  // Declared references: a dashed hop along the right side of the services column.
+/** Declared references: a dashed hop along the right side of the services column. */
+function referenceEdges(placed: Placed, missing: Map<string, LayoutNode>, x2: number): { edges: LayoutEdge[]; lanes: number } {
+  const edges: LayoutEdge[] = [];
+  const right = x2 + SIZE.width;
   let lane = 0;
-  for (const { service, node } of visibleServices) {
-    if (!service.active) {
-      continue;
-    }
+  for (const { service, node } of placed.visibleServices.filter((v) => v.service.active)) {
     for (const name of new Set(service.references)) {
-      const target = serviceNodes.get(name) ?? missing.get(name);
+      const target = placed.serviceNodes.get(name) ?? missing.get(name);
       if (!target || target === node) {
         continue;
       }
-      const right = x2 + SIZE.width;
-      const laneX = right + SIZE.lane * 2 + (lane % 8) * SIZE.lane;
+      const laneX = right + SIZE.lane * 2 + (lane % MAX_LANES) * SIZE.lane;
       lane++;
       const sy = node.y + node.height / 2;
       const ty = target.y + target.height / 2;
@@ -295,12 +317,26 @@ export function layoutMap(map: MapReport, options: LayoutOptions = {}): MapLayou
       });
     }
   }
+  return { edges, lanes: lane };
+}
 
-  const lanes = Math.min(lane, 8);
+export function layoutMap(map: MapReport, options: LayoutOptions = {}): MapLayout {
+  const x0 = SIZE.padding;
+  const x1 = x0 + SIZE.width + SIZE.columnGap;
+  const x2 = x1 + SIZE.width + SIZE.columnGap;
+  const columns: Columns = { x0, x1, x2 };
+
+  const placed = placeAppHosts(map, options.collapsed ?? new Set<number>(), columns);
+  const missing = placeMissing(map, placed, x2);
+  const bottom = Math.max(placed.y - (missing.size > 0 ? SIZE.rowGap : SIZE.groupGap), SIZE.padding + SIZE.height);
+
+  const gateway = gatewayNodeOf(map, placed.groups, x0);
+  const references = referenceEdges(placed, missing, x2);
+  const laneSpace = references.lanes > 0 ? SIZE.lane * 2 + Math.min(references.lanes, MAX_LANES) * SIZE.lane : 0;
   return {
-    nodes,
-    edges,
-    width: x2 + SIZE.width + (lane > 0 ? SIZE.lane * 2 + lanes * SIZE.lane : 0) + SIZE.padding,
+    nodes: [gateway, ...placed.nodes],
+    edges: [...treeEdges(gateway, placed), ...references.edges],
+    width: x2 + SIZE.width + laneSpace + SIZE.padding,
     height: bottom + SIZE.padding,
   };
 }
