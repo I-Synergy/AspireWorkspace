@@ -23,6 +23,7 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 * CI with trusted publishing to nuget.org.
 
 ### Fixed
+* The Doctor and map webviews showed nothing but their initial text in current VS Code versions: the sender check compared `event.source` with `window.parent`, which is no longer the frame that relays host messages. The check now trusts the message origin, which must equal the origin of the hosting frame.
 
 * `doctor`: the gateway check validates the certificate against the real name instead of `127.0.0.1`, and the service reachability probe prefers IPv4 (a refused `::1` connect no longer eats the whole timeout on Windows).
 * Samples: Identity and Consumer answer 200 on `/`.

@@ -1,4 +1,5 @@
 import { formatPercent, formatRate, layoutMap, type EdgeTone, type LayoutEdge, type LayoutNode, type MapLayout } from "../common/map-layout.ts";
+import { isFromHost } from "../common/host-origin.ts";
 import type { HostToMapWebview, MapMessage, MapViewState } from "../common/messages.ts";
 import type { MapReport, MapService } from "../common/protocol.ts";
 
@@ -308,8 +309,7 @@ function render(): void {
 }
 
 window.addEventListener("message", (event: MessageEvent<HostToMapWebview>) => {
-  const hostOrigin = window.location.ancestorOrigins?.[0];
-  if (event.source !== window.parent || (hostOrigin !== undefined && event.origin !== hostOrigin)) {
+  if (!isFromHost({ fromParentFrame: event.source === window.parent, origin: event.origin, hostOrigin: window.location.ancestorOrigins?.[0] })) {
     return;
   }
   if (event.data?.type === "map") {
