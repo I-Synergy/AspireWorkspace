@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "appHosts": [
+    { "name": "weather", "path": "MauiSample.AppHost" }
+  ]
+}
