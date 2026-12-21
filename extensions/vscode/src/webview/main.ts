@@ -26,7 +26,7 @@ function button(label: string, command: WebviewCommand, busy: boolean, primary =
 }
 
 const ICON: Record<DoctorCheck["status"], string> = { ok: "\u2714", warning: "\u26A0", failed: "\u2716" };
-const FIX_LABEL: Record<NonNullable<DoctorCheck["fix"]>, string> = { init: "Run init\u2026", trust: "Run trust\u2026", start: "Start gateway", up: "Run up" };
+const FIX_LABEL: Record<NonNullable<DoctorCheck["fix"]>, string> = { init: "Run init\u2026", trust: "Run trust\u2026", start: "Start", up: "Start" };
 
 function banner(title: string, detail: string): HTMLElement {
   const box = el("div", "banner");
@@ -92,7 +92,7 @@ function render(state: ViewState): void {
 
   const bar = el("div", "bar");
   bar.append(button("Refresh", "refresh", state.busy, true));
-  bar.append(state.gateway === "running" ? button("Stop gateway", "stopGateway", state.busy) : button("Start gateway", "startGateway", state.busy));
+  bar.append(state.gateway === "running" ? button("Stop all", "stopGateway", state.busy) : button("Start all", "startGateway", state.busy));
   app.append(bar);
 
   if (state.contractError) {

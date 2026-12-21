@@ -52,6 +52,15 @@ internal sealed class WorkspaceRunner(WorkspaceSettings settings, IAppHostProces
                 await Task.Delay(pollInterval, cancellationToken).ConfigureAwait(false);
             }
 
+            if (ready && LiveEntry(appHost.Name) is { } published)
+            {
+                // Remember the AppHost process itself: it is not in the tree of the process just started (see UpRecord.AppHostPid).
+                var updated = record with { AppHostPid = published.AppHostPid, AppHostStartUtc = published.AppHostStart };
+                records[records.IndexOf(record)] = updated;
+                record = updated;
+                state.Write(records);
+            }
+
             results.Add(ready
                 ? new UpResult(appHost.Name, UpOutcome.Started, "started")
                 : processes.IsAlive(record.Pid, record.StartUtc)
@@ -82,13 +91,25 @@ internal sealed class WorkspaceRunner(WorkspaceSettings settings, IAppHostProces
                 continue;
             }
 
-            if (!processes.IsAlive(mine.Pid, mine.StartUtc))
+            var launcherAlive = processes.IsAlive(mine.Pid, mine.StartUtc);
+            var appHostAlive = mine.AppHostPid > 0 && processes.IsAlive(mine.AppHostPid, mine.AppHostStartUtc);
+            if (!launcherAlive && !appHostAlive)
             {
                 results.Add(new DownResult(appHost.Name, DownOutcome.NotRunning, usedBy));
                 continue;
             }
 
-            processes.Kill(mine.Pid);
+            // Both: the process 'up' started, and the AppHost it handed over to (which runs outside that process tree).
+            if (launcherAlive)
+            {
+                processes.Kill(mine.Pid);
+            }
+
+            if (appHostAlive)
+            {
+                processes.Kill(mine.AppHostPid);
+            }
+
             results.Add(new DownResult(appHost.Name, DownOutcome.Stopped, usedBy));
         }
 
@@ -96,7 +117,10 @@ internal sealed class WorkspaceRunner(WorkspaceSettings settings, IAppHostProces
         return results;
     }
 
-    private bool IsLive(string name) => new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName().ContainsKey(name);
+    private bool IsLive(string name) => LiveEntry(name) is not null;
+
+    private ServiceEntry? LiveEntry(string name) =>
+        new EndpointDirectoryReader(settings.DirectoryPath).ReadLiveByName().TryGetValue(name, out var entries) && entries.Count > 0 ? entries[0] : null;
 
     private static bool SameFile(string a, string b) =>
         string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);

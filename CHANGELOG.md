@@ -4,6 +4,8 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 
 ## Unreleased
 
+* One Start and one Stop: `aspire-workspace up` also starts the gateway (kept alive after `up` ends) and `down` stops it again when `up` started it and nothing else uses it; `down` now also stops the AppHost process that the Aspire CLI took over from `dotnet run`. In the VS Code extension the separate gateway buttons are gone: one play button starts everything, one stop button stops everything.
+
 ### Added
 
 * `AspireWorkspace.Core`: per-process endpoint directory (`<name>/<pid>.json`, atomic writes, liveness by pid and start time), settings (environment, `settings.json`, defaults), stable URL builder that omits port 443, name-constrained development CA with a `*.<domain>` leaf and a local CRL, and `WorkspaceHttp.CreateTrustingHandler`.

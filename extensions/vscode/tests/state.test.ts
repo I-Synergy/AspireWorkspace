@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ServiceRow, StatusReport } from "../src/common/protocol.ts";
-import { gatewayState, groupServices, statusBarModel } from "../src/common/state.ts";
+import { gatewayState, groupServices, runState, statusBarModel } from "../src/common/state.ts";
 
 const status = (running: boolean): StatusReport => ({
   schemaVersion: 1,
@@ -37,4 +37,21 @@ test("services are grouped by name, names ordered, active row first", () => {
   const groups = groupServices([row("orders", 2, false), row("identity", 1, true), row("orders", 3, true)]);
   assert.deepEqual(groups.map((g) => g.name), ["identity", "orders"]);
   assert.deepEqual(groups[1]?.rows.map((r) => r.appHostPid), [3, 2]);
+});
+
+const file = (running: string[], ...names: string[]) => ({ filePath: "/repo/aspire-workspace.json", appHosts: names.map((name) => ({ name, path: name + "/", shared: false, running: running.includes(name) })) });
+
+test("run state: Start while something is missing, Stop while something runs", () => {
+  const nothing = runState({ services: [], status: status(false), workspaceFile: file([], "identity") });
+  assert.deepEqual(nothing, { anyRunning: false, allRunning: false });
+
+  const partial = runState({ services: [row("identity", 1, true)], status: status(true), workspaceFile: file(["identity"], "identity", "consumer") });
+  assert.deepEqual(partial, { anyRunning: true, allRunning: false }, "both buttons show while part of the workspace runs");
+
+  const all = runState({ services: [row("identity", 1, true), row("consumer", 2, true)], status: status(true), workspaceFile: file(["identity", "consumer"], "identity", "consumer") });
+  assert.deepEqual(all, { anyRunning: true, allRunning: true });
+
+  assert.deepEqual(runState({ services: [row("identity", 1, true)], status: status(false), workspaceFile: file(["identity"], "identity") }), { anyRunning: true, allRunning: false }, "services without a gateway: start brings the gateway up");
+  assert.deepEqual(runState({ services: [], status: status(true) }), { anyRunning: true, allRunning: true }, "no workspace file: the gateway alone is everything");
+  assert.deepEqual(runState({ services: [] }), { anyRunning: false, allRunning: false }, "unknown state is never shown as running");
 });
