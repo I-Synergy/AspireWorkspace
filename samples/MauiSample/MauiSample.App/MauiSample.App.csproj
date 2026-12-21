@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<!-- Windows only: the AppHost starts it as a desktop app, which reaches https://*.localhost directly. -->
+		<TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+		<OutputType>Exe</OutputType>
+		<RootNamespace>MauiSample.App</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ApplicationTitle>MauiSample</ApplicationTitle>
+		<ApplicationId>nl.isynergy.aspireworkspace.mauisample</ApplicationId>
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+		<!-- Unpackaged: runs with dotnet run / from the AppHost, no MSIX signing. -->
+		<WindowsPackageType>None</WindowsPackageType>
+		<SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" />
+		<ProjectReference Include="..\MauiSample.ServiceDefaults\MauiSample.ServiceDefaults.csproj" />
+		<ProjectReference Include="..\..\..\src\AspireWorkspace.Core\AspireWorkspace.Core.csproj" />
+	</ItemGroup>
+</Project>

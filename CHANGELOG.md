@@ -8,6 +8,8 @@ All notable changes are documented here. Versions are date based (`yyyy.1MMdd.1H
 
 ### Added
 
+* `samples/MauiSample`: a Windows .NET MAUI app (.NET 11) and an HTTPS-only API in one AppHost. The app calls the API through Aspire service discovery and through the stable workspace name and shows both results. Not part of the solution or CI.
+
 * `AspireWorkspace.Core`: per-process endpoint directory (`<name>/<pid>.json`, atomic writes, liveness by pid and start time), settings (environment, `settings.json`, defaults), stable URL builder that omits port 443, name-constrained development CA with a `*.<domain>` leaf and a local CRL, and `WorkspaceHttp.CreateTrustingHandler`.
 * `AspireWorkspace.Hosting`: `PublishToWorkspace`, `ReferenceWorkspace` (`StableName`, `Direct`) and `WithWorkspaceEnvironment`.
 * `AspireWorkspace.Tool`: the `aspire-workspace` tool with `init`, `start`, `stop`, `list`, `doctor`, `trust` and `untrust`, and the YARP gateway (host routes, newest live entry wins with fallbacks, loopback-only listeners and destinations, health endpoint, graceful 404, CRL endpoint).

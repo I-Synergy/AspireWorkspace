@@ -165,6 +165,20 @@ See [docs/architecture.md](https://github.com/I-Synergy/AspireWorkspace/blob/mai
 ./scripts/Run-Sample.ps1
 ```
 
+### MAUI sample (Windows)
+
+`samples/MauiSample` shows a .NET MAUI app (Windows, .NET 11) that calls an API published to the workspace. The API has an HTTPS endpoint only and is published as `https://weather.dev.localhost`. The app shows two results on one page: the call through Aspire service discovery (the direct https endpoint) and the call through the workspace gateway (the stable name, with the workspace CA trusted for that client only). The API logs every request with the address it came in on, so the Aspire dashboard shows which route was used.
+
+It needs a Windows machine with the .NET 11 SDK and the MAUI workload, and it is not part of `AspireWorkspace.slnx` or the CI build. It has its own `Directory.Packages.props`.
+
+```powershell
+cd samples/MauiSample
+aspire-workspace start          # in a separate terminal, once (after init and trust)
+aspire-workspace up --file aspire-workspace.json
+```
+
+The MAUI app does not start by itself: press the start button of `mauiapp-windows` in the Aspire dashboard. Android, iOS and Mac Catalyst are not part of the sample: they cannot reach `*.localhost` and use Aspire dev tunnels instead.
+
 ## Building
 
 ```powershell
