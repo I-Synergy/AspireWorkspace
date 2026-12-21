@@ -3,7 +3,7 @@ import type { WebviewCommand } from "../common/messages.ts";
 import type { SettingsSnapshot } from "../common/protocol.ts";
 import { gatewayState, runState, statusBarModel } from "../common/state.ts";
 import { isSafeUrl } from "../common/urls.ts";
-import { runDotnetToolInstall, runTool, runToolInTerminal, toolPath } from "./cli.ts";
+import { runDotnetToolInstall, runToolInTerminal, toolPath } from "./cli.ts";
 import { DoctorView } from "./doctor-view.ts";
 import { MapPanel } from "./map-panel.ts";
 import { confirmationDetail, currentValue, savedMessage, validateSetting } from "./settings-prompt.ts";
