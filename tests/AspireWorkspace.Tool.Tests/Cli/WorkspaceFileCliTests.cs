@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AspireWorkspace.Control.Abstractions;
+using AspireWorkspace.Control.Gateway;
 using AspireWorkspace.Control.Workspace;
 using AspireWorkspace.Endpoints;
 
@@ -14,19 +15,63 @@ public sealed class WorkspaceFileCliTests
 
         public HashSet<int> Alive { get; } = [];
 
+        private readonly Dictionary<int, string> _names = [];
+
         public (int Pid, DateTime StartUtc) Start(string projectPath)
         {
             Started.Add(projectPath);
             var pid = 60000 + Started.Count;
             Alive.Add(pid);
             var name = Path.GetFileNameWithoutExtension(projectPath).Replace(".AppHost", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            _names[pid] = name;
             new EndpointDirectoryWriter(endpointDirectory).Write(new ServiceEntry(name, Environment.ProcessId, ProcessLiveness.CurrentProcessStartUtc(), DateTime.UtcNow, [new EndpointInfo("https", "https://localhost:1")]));
             return (pid, DateTime.UtcNow);
         }
 
         public bool IsAlive(int pid, DateTime startUtc) => Alive.Contains(pid);
 
-        public void Kill(int pid) => Alive.Remove(pid);
+        public void Kill(int pid)
+        {
+            Alive.Remove(pid);
+            if (_names.TryGetValue(pid, out var name))
+            {
+                new EndpointDirectoryWriter(endpointDirectory).Remove(name, Environment.ProcessId); // a stopped AppHost no longer publishes its service
+            }
+        }
+    }
+
+    private sealed class FakeGateway(WorkspaceSettings settings) : IGatewayProcess
+    {
+        public int Started { get; set; }
+
+        public bool FailToStart { get; set; }
+
+        public List<int> Killed { get; } = [];
+
+        public HashSet<int> Alive { get; } = [];
+
+        public (int Pid, DateTime StartUtc) Start()
+        {
+            Started++;
+            if (FailToStart)
+            {
+                return (70000 + Started, DateTime.UtcNow); // never alive, never ready
+            }
+
+            Alive.Add(70000 + Started);
+            Directory.CreateDirectory(settings.RootPath);
+            File.WriteAllText(GatewayLock.InfoPath(settings), JsonSerializer.Serialize(new GatewayLockInfo(Environment.ProcessId, ProcessLiveness.CurrentProcessStartUtc(), settings.GatewayPort)));
+            return (70000 + Started, DateTime.UtcNow);
+        }
+
+        public bool IsAlive(int pid, DateTime startUtc) => Alive.Contains(pid);
+
+        public void Kill(int pid)
+        {
+            Killed.Add(pid);
+            Alive.Remove(pid);
+            File.Delete(GatewayLock.InfoPath(settings));
+        }
     }
 
     private sealed class Harness : IDisposable
@@ -39,10 +84,11 @@ public sealed class WorkspaceFileCliTests
             Repo = _temp.Combine("repo");
             Directory.CreateDirectory(Repo);
             Processes = new FakeProcesses(Settings.DirectoryPath);
+            Gateway = new FakeGateway(Settings);
             Out = new StringWriter();
             Error = new StringWriter();
             Context = new WorkspaceCliContext(() => Settings, Out, Error, new StringReader(string.Empty), new FakeTrustStore(true), () => DateTimeOffset.UtcNow,
-                Processes, () => Repo, TimeSpan.FromMilliseconds(300));
+                Processes, () => Repo, TimeSpan.FromMilliseconds(300), Gateway, TimeSpan.FromMilliseconds(300));
         }
 
         public WorkspaceSettings Settings { get; }
@@ -50,6 +96,8 @@ public sealed class WorkspaceFileCliTests
         public string Repo { get; }
 
         public FakeProcesses Processes { get; }
+
+        public FakeGateway Gateway { get; }
 
         public StringWriter Out { get; }
 
@@ -83,23 +131,59 @@ public sealed class WorkspaceFileCliTests
 
         Assert.AreEqual(0, await h.RunAsync("up"));
         Assert.HasCount(2, h.Processes.Started);
+        Assert.AreEqual(1, h.Gateway.Started, "up starts the gateway when none runs");
         StringAssert.Contains(h.Out.ToString(), "identity: started");
 
         Assert.AreEqual(0, await h.RunAsync("up"));
         Assert.HasCount(2, h.Processes.Started, "a second up reuses what is running");
+        Assert.AreEqual(1, h.Gateway.Started, "a second up reuses the running gateway");
         StringAssert.Contains(h.Out.ToString(), "already running");
 
         Assert.AreEqual(0, await h.RunAsync("down"));
         Assert.IsEmpty(h.Processes.Alive);
+        Assert.HasCount(1, h.Gateway.Killed, "down stops the gateway that up started");
     }
 
     [TestMethod]
-    public async Task Up_WithoutAFile_SaysHowToCreateOne()
+    public async Task Up_WithoutAFile_StartsOnlyTheGateway_AndSaysHowToAddAnAppHost()
     {
         using var h = new Harness();
 
+        Assert.AreEqual(0, await h.RunAsync("up"));
+        Assert.AreEqual(1, h.Gateway.Started);
+        Assert.IsEmpty(h.Processes.Started);
+        StringAssert.Contains(h.Out.ToString(), "aspire-workspace add");
+
+        Assert.AreEqual(0, await h.RunAsync("down"));
+        Assert.HasCount(1, h.Gateway.Killed);
+    }
+
+    [TestMethod]
+    public async Task Up_StopsBeforeTheAppHosts_WhenTheGatewayCannotStart()
+    {
+        using var h = new Harness();
+        var consumer = h.AppHost("repo/Consumer.AppHost", "Consumer.AppHost");
+        Assert.AreEqual(0, await h.RunAsync("add", consumer));
+        h.Gateway.FailToStart = true;
+
         Assert.AreEqual(1, await h.RunAsync("up"));
-        StringAssert.Contains(h.Error.ToString(), "aspire-workspace add");
+        Assert.IsEmpty(h.Processes.Started, "no AppHost starts without a gateway");
+    }
+
+    [TestMethod]
+    public async Task Down_KeepsAGatewayTheUserStarted()
+    {
+        using var h = new Harness();
+        var consumer = h.AppHost("repo/Consumer.AppHost", "Consumer.AppHost");
+        Assert.AreEqual(0, await h.RunAsync("add", consumer));
+        h.Gateway.Start(); // the user started it by hand, before 'up'
+        h.Gateway.Started = 0;
+
+        Assert.AreEqual(0, await h.RunAsync("up"));
+        Assert.AreEqual(0, h.Gateway.Started);
+        Assert.AreEqual(0, await h.RunAsync("down"));
+        Assert.IsEmpty(h.Gateway.Killed);
+        StringAssert.Contains(h.Out.ToString(), "not started by 'up'");
     }
 
     [TestMethod]

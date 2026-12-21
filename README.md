@@ -93,8 +93,8 @@ A step-by-step guide (install, trusting the CA, wiring AppHosts, settings, troub
 | `aspire-workspace doctor [--json]` | Certificates and expiry, port, directory permissions, name resolution, gateway health, CRL endpoint, system trust, reachability of every live service. Exit code 1 on blocking problems. `--json` writes `{ schemaVersion, ok, checks: [{ id, name, status, detail, fix }] }` (`status`: `ok`/`warning`/`failed`; `fix`: the command that addresses it - `init`, `trust`, `start` - or `null`; ids are stable). |
 | `aspire-workspace add <appHost> [--name <n>] [--file <f>]` | Add an AppHost (project file or its folder) to the workspace file, creating `aspire-workspace.json` when needed. The path is stored relative to the file. |
 | `aspire-workspace remove <name> [--file <f>]` | Remove an AppHost from the workspace file. Stops nothing. |
-| `aspire-workspace up [--file <f>]` | Start the AppHosts listed in the workspace file with `dotnet run --project`. An AppHost that already runs (same name) is reused, not started again. |
-| `aspire-workspace down [--file <f>]` | Stop only the AppHosts that this file's `up` started. Anything that already ran stays up, and the output names other projects that use a shared AppHost. |
+| `aspire-workspace up [--file <f>]` | Start the gateway (when it is not running) and the AppHosts listed in the workspace file with `dotnet run --project`. An AppHost that already runs (same name) is reused, not started again. Without a workspace file only the gateway starts. |
+| `aspire-workspace down [--file <f>]` | Stop only the AppHosts that this file's `up` started (including the AppHost process the Aspire CLI took over), then the gateway if `up` started it and no service still uses it. Anything that already ran stays up, and the output names other projects that use a shared AppHost. |
 | `aspire-workspace trust [--yes]` / `untrust [--yes]` | Explicitly add or remove the CA in `Cert:\CurrentUser\Root` (Windows). Prints what it will do and asks first. Other platforms print instructions. |
 
 Nothing ever changes a trust store, the hosts file or a firewall unless you run `trust`.
@@ -164,6 +164,20 @@ See [docs/architecture.md](https://github.com/I-Synergy/AspireWorkspace/blob/mai
 ```powershell
 ./scripts/Run-Sample.ps1
 ```
+
+### MAUI sample (Windows)
+
+`samples/MauiSample` shows a .NET MAUI app (Windows, .NET 11) that calls an API published to the workspace. The API has an HTTPS endpoint only and is published as `https://weather.dev.localhost`. The app shows two results on one page: the call through Aspire service discovery (the direct https endpoint) and the call through the workspace gateway (the stable name, with the workspace CA trusted for that client only). The API logs every request with the address it came in on, so the Aspire dashboard shows which route was used.
+
+It needs a Windows machine with the .NET 11 SDK and the MAUI workload, and it is not part of `AspireWorkspace.slnx` or the CI build. It has its own `Directory.Packages.props`.
+
+```powershell
+cd samples/MauiSample
+aspire-workspace start          # in a separate terminal, once (after init and trust)
+aspire-workspace up --file aspire-workspace.json
+```
+
+The MAUI app does not start by itself: press the start button of `mauiapp-windows` in the Aspire dashboard. Android, iOS and Mac Catalyst are not part of the sample: they cannot reach `*.localhost` and use Aspire dev tunnels instead.
 
 ## Building
 

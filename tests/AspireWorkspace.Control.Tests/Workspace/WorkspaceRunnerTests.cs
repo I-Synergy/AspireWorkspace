@@ -139,11 +139,11 @@ public sealed class WorkspaceRunnerTests
         var identityKept = downConsumer.Single(r => r.Name == "identity");
         Assert.AreEqual(DownOutcome.Kept, identityKept.Outcome, "consumer reused identity, so it must not stop it");
         CollectionAssert.AreEqual(new[] { iSynergy.FilePath }, identityKept.UsedBy.ToArray());
-        Assert.HasCount(1, rig.Processes.Killed);
+        Assert.HasCount(1, rig.Processes.Killed.Where(pid => pid != Environment.ProcessId).ToList(), "one launcher process stopped (the fake AppHost process is always the test process)");
 
         var downOwner = rig.Runner.Down(iSynergy);
         Assert.AreEqual(DownOutcome.Stopped, downOwner[0].Outcome);
-        Assert.HasCount(2, rig.Processes.Killed);
+        Assert.HasCount(2, rig.Processes.Killed.Where(pid => pid != Environment.ProcessId).ToList());
         Assert.IsEmpty(rig.State.Read());
     }
 
@@ -160,5 +160,23 @@ public sealed class WorkspaceRunnerTests
 
         Assert.AreEqual(DownOutcome.Stopped, result.Outcome);
         CollectionAssert.AreEqual(new[] { user.FilePath }, result.UsedBy.ToArray());
+    }
+
+    [TestMethod]
+    public async Task Down_AlsoStopsTheAppHostProcessThatTheLauncherHandedOverTo()
+    {
+        using var rig = new Rig();
+        var file = rig.File("repo", "consumer");
+        await rig.Runner.UpAsync(file, CancellationToken.None);
+        var record = rig.State.Read().Single();
+        Assert.AreEqual(Environment.ProcessId, record.AppHostPid, "up remembers the process that published the service");
+
+        // 'dotnet run' hands the AppHost to the Aspire CLI and may be gone, while the AppHost keeps running
+        rig.Processes.Alive.Clear();
+
+        var result = rig.Runner.Down(file).Single();
+
+        Assert.AreEqual(DownOutcome.Stopped, result.Outcome, "the AppHost still runs, so it must be stopped and not reported as gone");
+        CollectionAssert.Contains(rig.Processes.Killed, Environment.ProcessId);
     }
 }

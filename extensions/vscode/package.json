@@ -91,17 +91,7 @@
       },
       {
         "command": "aspireWorkspace.toggleGateway",
-        "title": "Aspire Workspace: Start or Stop Gateway"
-      },
-      {
-        "command": "aspireWorkspace.startGateway",
-        "title": "Aspire Workspace: Start Gateway",
-        "icon": "$(play)"
-      },
-      {
-        "command": "aspireWorkspace.stopGateway",
-        "title": "Aspire Workspace: Stop Gateway",
-        "icon": "$(debug-stop)"
+        "title": "Aspire Workspace: Start or Stop Everything"
       },
       {
         "command": "aspireWorkspace.runInit",
@@ -148,51 +138,41 @@
       },
       {
         "command": "aspireWorkspace.up",
-        "title": "Aspire Workspace: Up (start the listed AppHosts)",
-        "icon": "$(run-all)"
+        "title": "Aspire Workspace: Start (gateway and AppHosts)",
+        "icon": "$(play)"
       },
       {
         "command": "aspireWorkspace.down",
-        "title": "Aspire Workspace: Down (stop what up started)",
-        "icon": "$(stop-circle)"
+        "title": "Aspire Workspace: Stop (AppHosts and gateway)",
+        "icon": "$(debug-stop)"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "aspireWorkspace.startGateway",
-          "when": "view == aspireWorkspace.services && !aspireWorkspace.gatewayRunning",
+          "command": "aspireWorkspace.up",
+          "when": "view == aspireWorkspace.services && !aspireWorkspace.unavailable && !aspireWorkspace.allRunning",
           "group": "navigation@1"
         },
         {
-          "command": "aspireWorkspace.stopGateway",
-          "when": "view == aspireWorkspace.services && aspireWorkspace.gatewayRunning",
-          "group": "navigation@1"
-        },
-        {
-          "command": "aspireWorkspace.openMap",
-          "when": "view == aspireWorkspace.services",
-          "group": "navigation@3"
+          "command": "aspireWorkspace.down",
+          "when": "view == aspireWorkspace.services && !aspireWorkspace.unavailable && aspireWorkspace.anyRunning",
+          "group": "navigation@2"
         },
         {
           "command": "aspireWorkspace.refresh",
           "when": "view == aspireWorkspace.services",
-          "group": "navigation@2"
+          "group": "navigation@3"
         },
         {
-          "command": "aspireWorkspace.addAppHost",
+          "command": "aspireWorkspace.openMap",
           "when": "view == aspireWorkspace.services",
           "group": "navigation@4"
         },
         {
-          "command": "aspireWorkspace.up",
-          "when": "view == aspireWorkspace.services && aspireWorkspace.hasWorkspaceFile",
+          "command": "aspireWorkspace.addAppHost",
+          "when": "view == aspireWorkspace.services",
           "group": "navigation@5"
-        },
-        {
-          "command": "aspireWorkspace.down",
-          "when": "view == aspireWorkspace.services && aspireWorkspace.hasWorkspaceFile",
-          "group": "navigation@6"
         }
       ],
       "view/item/context": [

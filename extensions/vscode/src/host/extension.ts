@@ -1,9 +1,9 @@
 import * as vscode from "vscode";
 import type { WebviewCommand } from "../common/messages.ts";
 import type { SettingsSnapshot } from "../common/protocol.ts";
-import { gatewayState, statusBarModel } from "../common/state.ts";
+import { gatewayState, runState, statusBarModel } from "../common/state.ts";
 import { isSafeUrl } from "../common/urls.ts";
-import { runDotnetToolInstall, runTool, runToolInTerminal, toolPath } from "./cli.ts";
+import { runDotnetToolInstall, runToolInTerminal, toolPath } from "./cli.ts";
 import { DoctorView } from "./doctor-view.ts";
 import { MapPanel } from "./map-panel.ts";
 import { confirmationDetail, currentValue, savedMessage, validateSetting } from "./settings-prompt.ts";
@@ -42,11 +42,12 @@ export function activate(context: vscode.ExtensionContext): void {
     statusBar.backgroundColor = model.warning ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
     statusBar.show();
     doctorView.update(snapshot, settings, workspace.isDoctorBusy);
-    void vscode.commands.executeCommand("setContext", "aspireWorkspace.gatewayRunning", gatewayState(snapshot) === "running");
+    const run = runState(snapshot);
+    void vscode.commands.executeCommand("setContext", "aspireWorkspace.anyRunning", run.anyRunning);
+    void vscode.commands.executeCommand("setContext", "aspireWorkspace.allRunning", run.allRunning);
     void vscode.commands.executeCommand("setContext", "aspireWorkspace.unavailable", Boolean(snapshot.unavailable));
     const listed = snapshot.workspaceFile?.appHosts.length ?? 0;
     void vscode.commands.executeCommand("setContext", "aspireWorkspace.noServices", snapshot.services.length === 0 && listed === 0);
-    void vscode.commands.executeCommand("setContext", "aspireWorkspace.hasWorkspaceFile", Boolean(snapshot.workspaceFile?.filePath) && listed > 0);
   };
 
   const toolMissing = async (): Promise<void> => {
@@ -67,45 +68,6 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   };
 
-  const startGateway = async (): Promise<void> => {
-    if (gatewayState(workspace.current) === "running") {
-      void vscode.window.showInformationMessage("The gateway is already running.");
-      return;
-    }
-    // A visible terminal: the gateway's log is there, Ctrl+C stops it, and any prompt is the CLI's own.
-    if (runToolInTerminal("Aspire Workspace Gateway", ["start"]) === undefined) {
-      await toolMissing();
-      return;
-    }
-    setTimeout(() => void workspace.refreshState(), 2500);
-  };
-
-  const stopGateway = async (): Promise<void> => {
-    const gateway = workspace.current.status?.gateway;
-    if (!gateway?.running) {
-      void vscode.window.showInformationMessage("No gateway is running.");
-      return;
-    }
-    const choice = await vscode.window.showWarningMessage(
-      `Stop the workspace gateway (pid ${gateway.pid})?`,
-      { modal: true, detail: "Services stay up but are unreachable by their stable names until the gateway runs again. This runs 'aspire-workspace stop'." },
-      "Stop gateway",
-    );
-    if (choice !== "Stop gateway") {
-      return;
-    }
-    try {
-      const result = await runTool(["stop"]);
-      workspace.output.appendLine(`aspire-workspace stop: ${result.stdout.trim() || result.stderr.trim()}`);
-      if (result.code !== 0) {
-        void vscode.window.showErrorMessage(`Could not stop the gateway: ${result.stderr.trim() || result.stdout.trim()}`);
-      }
-    } catch {
-      await toolMissing();
-    }
-    await workspace.refreshState();
-  };
-
   const runInTerminal = (name: string, args: readonly string[]): void => {
     if (runToolInTerminal(name, args) === undefined) {
       void toolMissing();
@@ -119,18 +81,20 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const currentFile = (): string | undefined => workspace.current.workspaceFile?.filePath ?? undefined;
 
+  /** The one Start: the gateway (when it is not running) and every AppHost listed in the workspace file. */
   const runUp = async (): Promise<void> => {
     const file = currentFile();
     const hosts = workspace.current.workspaceFile?.appHosts ?? [];
     if (!file || hosts.length === 0) {
-      void vscode.window.showInformationMessage("No AppHosts are listed yet. Use 'Aspire Workspace: Add AppHost...' first.");
+      // Nothing listed yet: Start still brings the gateway up, so the stable names work for AppHosts started by hand.
+      runInTerminal("Aspire Workspace: start", ["up"]);
       return;
     }
     if (!confirmedUp.has(file)) {
       const listing = hosts.map((h) => "- " + h.name + ": " + h.path).join("\n");
       const choice = await vscode.window.showWarningMessage(
-        "Start the AppHosts listed in this workspace file?",
-        { modal: true, detail: `${file}\n\nRuns 'aspire-workspace up' in a terminal, which starts these projects with 'dotnet run' (running code from this repository):\n${listing}\n\nAppHosts that already run are reused, not started again.` },
+        "Start the gateway and the AppHosts listed in this workspace file?",
+        { modal: true, detail: `${file}\n\nRuns 'aspire-workspace up' in a terminal. It starts the gateway when it is not running and these projects with 'dotnet run' (running code from this repository):\n${listing}\n\nAppHosts that already run are reused, not started again.` },
         "Start",
       );
       if (choice !== "Start") {
@@ -139,17 +103,13 @@ export function activate(context: vscode.ExtensionContext): void {
       confirmedUp.add(file);
       await context.workspaceState.update("aspireWorkspace.confirmedUp", [...confirmedUp]);
     }
-    runInTerminal("Aspire Workspace: up", ["up", "--file", file]);
+    runInTerminal("Aspire Workspace: start", ["up", "--file", file]);
   };
 
+  /** The one Stop: what Start started (the AppHosts and the gateway). A gateway or AppHost that was already running stays up; the CLI says so. */
   const runDown = (): void => {
     const file = currentFile();
-    if (!file) {
-      void vscode.window.showInformationMessage("No workspace file found for this folder.");
-      return;
-    }
-    // Only what 'up' started is stopped; the CLI names other projects that still use a shared AppHost.
-    runInTerminal("Aspire Workspace: down", ["down", "--file", file]);
+    runInTerminal("Aspire Workspace: stop", file ? ["down", "--file", file] : ["down"]);
   };
 
   const addAppHost = async (): Promise<void> => {
@@ -263,10 +223,10 @@ export function activate(context: vscode.ExtensionContext): void {
         runInTerminal("Aspire Workspace: trust", ["trust"]);
         break;
       case "startGateway":
-        await startGateway();
+        await runUp();
         break;
       case "stopGateway":
-        await stopGateway();
+        runDown();
         break;
       case "changePort":
         await changeSetting("port");
@@ -284,9 +244,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(DoctorView.viewType, doctorView),
     workspace.onDidChange(publish),
     vscode.commands.registerCommand("aspireWorkspace.refresh", () => handle("refresh")),
-    vscode.commands.registerCommand("aspireWorkspace.startGateway", () => handle("startGateway")),
-    vscode.commands.registerCommand("aspireWorkspace.stopGateway", () => handle("stopGateway")),
-    vscode.commands.registerCommand("aspireWorkspace.toggleGateway", () => (gatewayState(workspace.current) === "running" ? handle("stopGateway") : handle("startGateway"))),
+    vscode.commands.registerCommand("aspireWorkspace.toggleGateway", () => (runState(workspace.current).anyRunning ? runDown() : runUp())),
     vscode.commands.registerCommand("aspireWorkspace.runInit", () => handle("runInit")),
     vscode.commands.registerCommand("aspireWorkspace.runTrust", () => handle("runTrust")),
     vscode.commands.registerCommand("aspireWorkspace.up", () => handle("runUp")),

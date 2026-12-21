@@ -1,0 +1,20 @@
+<Project>
+	<!-- This sample has its own package versions: it is not part of AspireWorkspace.slnx (MAUI needs a Windows machine with the MAUI workload). -->
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
+		<PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
+		<PackageVersion Include="Aspire.Hosting.Maui" Version="17.0.2-preview.1.26615.6" />
+		<PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.20" />
+		<PackageVersion Include="Microsoft.Maui.Core" Version="11.0.20" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
+		<PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
+		<PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
+		<PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+		<PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+		<PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
+	</ItemGroup>
+</Project>

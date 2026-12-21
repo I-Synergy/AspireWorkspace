@@ -4,11 +4,12 @@ See and control your [AspireWorkspace](https://github.com/I-Synergy/AspireWorksp
 
 ## What it does
 
-* **Status bar**: gateway running (with its port), stopped, or unknown. Click to start or stop it.
+* **One Start and one Stop**: the play button in the services view starts the gateway (when it is not running) and every AppHost of the workspace file; the stop button stops the AppHosts and the gateway again. There are no separate gateway buttons.
+* **Status bar**: gateway running (with its port), stopped, or unknown. Click to start everything (gateway and AppHosts) or, while something runs, to stop everything.
 * **Services** (activity bar): every live service with its stable URL, direct https/http URLs and AppHost pid; open in the browser or copy. A second AppHost publishing the same name shows up as a fallback.
 * **Workspace file**: **Add AppHost...** opens a folder picker, finds the AppHost project and lists it in `aspire-workspace.json` (created after a confirmation). **Up** and **Down** run `aspire-workspace up`/`down` in a terminal (the first `up` per file asks first, because it runs `dotnet run` on the listed projects). The services view and the doctor then consider only the listed AppHosts; listed ones that are not running show dimmed.
 * **Workspace map** (**Open Workspace Map**, also a button in the services view): the gateway on the left, then the AppHosts, then their services, drawn like a network topology. Line width follows the requests per second of each service and turns red when it returns server errors; a dashed line is a call the service declares with `ReferenceWorkspace`; a service another one calls but that is not running shows as a dashed ghost. Click a service for its URLs, traffic and callers (**Open**, **Copy URL**), click an AppHost to fold it, drag to pan, scroll to zoom. The numbers are the last 60 seconds as counted by the gateway and refresh every 2 s while the tab is visible; without a running gateway the map still shows the structure, without traffic.
-* **Doctor**: the `aspire-workspace doctor` checks as a checklist, with a button per problem (`Run init`, `Run trust`, `Start gateway`) and the gateway port and domain with a **Change...** button.
+* **Doctor**: the `aspire-workspace doctor` checks as a checklist, with a button per problem (`Run init`, `Run trust`, `Start`) and the gateway port and domain with a **Change...** button.
 
 ## What it never does silently
 

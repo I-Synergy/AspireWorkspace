@@ -24,7 +24,9 @@ internal sealed class UpStateStore(string path)
                     item.GetProperty("workspaceFile").GetString()!,
                     item.GetProperty("name").GetString()!,
                     item.GetProperty("pid").GetInt32(),
-                    item.GetProperty("startUtc").GetDateTime().ToUniversalTime()));
+                    item.GetProperty("startUtc").GetDateTime().ToUniversalTime(),
+                    item.TryGetProperty("appHostPid", out var appHostPid) ? appHostPid.GetInt32() : 0,
+                    item.TryGetProperty("appHostStartUtc", out var appHostStart) ? appHostStart.GetDateTime().ToUniversalTime() : default));
             }
 
             return records;
@@ -49,6 +51,8 @@ internal sealed class UpStateStore(string path)
                 writer.WriteString("name", record.Name);
                 writer.WriteNumber("pid", record.Pid);
                 writer.WriteString("startUtc", record.StartUtc);
+                writer.WriteNumber("appHostPid", record.AppHostPid);
+                writer.WriteString("appHostStartUtc", record.AppHostStartUtc);
                 writer.WriteEndObject();
             }
 

@@ -27,6 +27,26 @@ export function gatewayState(snapshot: WorkspaceSnapshot): GatewayState {
   return snapshot.status.gateway.running ? "running" : "stopped";
 }
 
+/**
+ * What the single Start and Stop buttons depend on. Start is offered while anything that belongs to the workspace is not running yet;
+ * Stop is offered while anything runs. Both can show at once while only part of the workspace runs.
+ */
+export interface RunState {
+  /** The gateway or at least one service runs. */
+  anyRunning: boolean;
+  /** The gateway runs and every AppHost listed in the workspace file has published its service. */
+  allRunning: boolean;
+}
+
+export function runState(snapshot: WorkspaceSnapshot): RunState {
+  const gatewayRunning = gatewayState(snapshot) === "running";
+  const listed = snapshot.workspaceFile?.appHosts ?? [];
+  return {
+    anyRunning: gatewayRunning || snapshot.services.length > 0 || listed.some((a) => a.running),
+    allRunning: gatewayRunning && listed.every((a) => a.running),
+  };
+}
+
 export interface StatusBarModel {
   text: string;
   tooltip: string;
@@ -46,12 +66,12 @@ export function statusBarModel(snapshot: WorkspaceSnapshot): StatusBarModel {
       const failing = snapshot.doctor && !snapshot.doctor.ok;
       return {
         text: `$(server) Aspire: :${port}${failing ? " $(warning)" : ""}`,
-        tooltip: `Gateway running (pid ${status?.gateway.pid}) for *.${status?.domain}${failing ? ". Doctor reports problems." : ""}\nClick to stop.`,
+        tooltip: `Gateway running (pid ${status?.gateway.pid}) for *.${status?.domain}${failing ? ". Doctor reports problems." : ""}\nClick to stop everything.`,
         warning: Boolean(failing),
       };
     }
     default:
-      return { text: "$(circle-slash) Aspire: stopped", tooltip: `Gateway not running for *.${status?.domain}. Click to start.`, warning: false };
+      return { text: "$(circle-slash) Aspire: stopped", tooltip: `Gateway not running for *.${status?.domain}. Click to start everything.`, warning: false };
   }
 }
 

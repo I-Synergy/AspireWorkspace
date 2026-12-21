@@ -1,0 +1,9 @@
+<Project>
+	<!-- Imports the repository props directly, not samples/Directory.Build.props: that one sets a single TargetFramework. -->
+	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../../'))" />
+	<PropertyGroup>
+		<IsPackable>false</IsPackable>
+		<!-- ASPIRE00x: experimental Aspire APIs used by the AppHost. -->
+		<NoWarn>$(NoWarn);ASPIREDOTNET001;ASPIRE001</NoWarn>
+	</PropertyGroup>
+</Project>

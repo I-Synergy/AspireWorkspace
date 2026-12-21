@@ -8,21 +8,38 @@ internal static class UpCommand
     public static Command Create(WorkspaceCliContext context)
     {
         var file = new Option<string?>("--file") { Description = $"The {WorkspaceFile.DefaultFileName} to use. Default: the nearest one above the current folder." };
-        var command = new Command("up", "Start the AppHosts listed in the workspace file. A running AppHost with the same name is reused, not started again.");
+        var command = new Command("up", "Start everything: the gateway (when it is not running) and the AppHosts listed in the workspace file. A running AppHost with the same name is reused, not started again.");
         command.Options.Add(file);
         command.SetAction(async (parse, cancellationToken) =>
         {
-            var (workspaceFile, error) = WorkspaceFileOption.Load(context, parse.GetValue(file));
-            if (workspaceFile is null)
+            var path = parse.GetValue(file);
+            var hasFile = path is not null || WorkspaceFileStore.Find(context.WorkingDirectory) is not null;
+            WorkspaceFile? workspaceFile = null;
+            if (hasFile)
             {
-                context.Error.WriteLine(error);
-                return 1;
+                var (loaded, error) = WorkspaceFileOption.Load(context, path);
+                if (loaded is null)
+                {
+                    context.Error.WriteLine(error);
+                    return 1;
+                }
+
+                workspaceFile = loaded;
             }
 
             var settings = context.LoadSettings();
-            if (Control.Gateway.GatewayLock.ReadRunning(settings) is null)
+            var session = new WorkspaceSession(settings, context.GatewayProcess, UpGatewayStore.For(settings), context.GatewayTimeout, TimeSpan.FromMilliseconds(200));
+            var gateway = await session.EnsureGatewayAsync(cancellationToken);
+            context.Out.WriteLine($"gateway: {gateway.Detail}");
+            if (!gateway.Ok)
             {
-                context.Out.WriteLine("Note: the gateway is not running. Start it with 'aspire-workspace start' to get the stable names.");
+                return 1;
+            }
+
+            if (workspaceFile is null)
+            {
+                context.Out.WriteLine($"No {WorkspaceFile.DefaultFileName} found here or in a parent folder, so only the gateway is running. Create one with 'aspire-workspace add <appHostFolder>'.");
+                return 0;
             }
 
             var runner = new WorkspaceRunner(settings, context.Processes, UpStateStore.For(settings), context.UpReadyTimeout, TimeSpan.FromMilliseconds(500));
